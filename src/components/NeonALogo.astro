@@ -1,0 +1,51 @@
+---
+interface Props {
+  size?: number;
+  class?: string;
+}
+
+const { size = 40, class: className = '' } = Astro.props;
+const uid = `neon-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<svg
+  width={size}
+  height={size}
+  viewBox="0 0 64 64"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+  class={className}
+  aria-hidden="true"
+>
+  <defs>
+    <filter id={uid} x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="2.6" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <linearGradient id={`${uid}-grad`} x1="32" y1="8" x2="32" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60B8FF" />
+      <stop offset="55%" stop-color="#2E8BFF" />
+      <stop offset="100%" stop-color="#1E60E6" />
+    </linearGradient>
+  </defs>
+  <!-- Arco neón estilizado "A" -->
+  <path
+    d="M32 10C28 16 17 36 16.5 47.5C16.2 52 19.5 54 22.8 51.2C26.5 48 28.5 42 32 42C35.5 42 37.5 48 41.2 51.2C44.5 54 47.8 52 47.5 47.5C47 36 36 16 32 10Z"
+    stroke={`url(#${uid}-grad)`}
+    stroke-width="3.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    filter={`url(#${uid})`}
+  />
+  <path
+    d="M32 18.5C29.5 23.5 23.5 36.5 23 43.5C26 40 28.8 36.8 32 36.8C35.2 36.8 38 40 41 43.5C40.5 36.5 34.5 23.5 32 18.5Z"
+    stroke="#75C8FF"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    opacity="0.95"
+  />
+</svg>

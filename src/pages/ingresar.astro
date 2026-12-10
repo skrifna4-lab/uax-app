@@ -1,0 +1,338 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CondorLogo from '../components/CondorLogo.astro';
+import { routePath } from '../lib/routes';
+---
+
+<BaseLayout title="Ingresar" showBottomNav={false} theme="light" fullBleed={true}>
+  <section class="ingresar-page">
+    <header class="ingresar-hero">
+      <div class="ingresar-hero__brand">
+        <CondorLogo size={118} color="#FFFFFF" />
+        <h1 class="ingresar-hero__wordmark">UAX</h1>
+        <p class="ingresar-hero__sub">Acceso con cuenta sincronizada</p>
+      </div>
+      <svg class="ingresar-hero__curve" viewBox="0 0 400 28" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0,12 Q100,32 200,16 T400,14 L400,28 L0,28 Z" fill="#FFFFFF" />
+      </svg>
+    </header>
+
+    <div class="ingresar-body">
+      <a href={routePath('/login')} class="ingresar-back">
+        ← Volver a sincronizar plataformas
+      </a>
+
+      <p class="ingresar-intro">
+        Ingresa tu <strong>código universitario</strong> y tu <strong>contraseña</strong> para entrar directo a tu panel.
+      </p>
+
+      <form id="uax-quick-form" class="ingresar-form" novalidate>
+        <div class="ingresar-field">
+          <label for="uax-quick-code">Código universitario</label>
+          <input
+            id="uax-quick-code"
+            type="text"
+            placeholder="Ej. 021100452A"
+            autocomplete="username"
+            required
+          />
+        </div>
+
+        <div class="ingresar-field">
+          <label for="uax-quick-pass">Contraseña</label>
+          <div class="ingresar-pass-wrap">
+            <input
+              id="uax-quick-pass"
+              type="password"
+              placeholder="Ingresa tu contraseña"
+              autocomplete="current-password"
+              required
+            />
+            <button type="button" id="uax-quick-toggle" class="ingresar-eye">Ver</button>
+          </div>
+        </div>
+
+        <p id="uax-quick-err" class="ingresar-err" hidden></p>
+
+        <button type="submit" id="uax-quick-submit" class="ingresar-submit">
+          Ingresar <span>→</span>
+        </button>
+      </form>
+
+      <footer class="ingresar-footer">
+        <p>© 2026 Uax Skrifna.uk. Todos los derechos reservados.</p>
+        <p><a href={routePath('/configuracion')}>Soporte Técnico</a> • <a href={routePath('/configuracion')}>Privacidad</a></p>
+      </footer>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { authLogin, UaxApiError } from '../lib/api';
+  import { loadUaxState, saveUaxState } from '../lib/storage';
+  import { routePath } from '../lib/routes';
+  import { syncVoicePackOffline } from '../lib/tts';
+
+  const form = document.getElementById('uax-quick-form');
+  const codeInput = document.getElementById('uax-quick-code') as HTMLInputElement | null;
+  const passInput = document.getElementById('uax-quick-pass') as HTMLInputElement | null;
+  const toggleBtn = document.getElementById('uax-quick-toggle');
+  const errEl = document.getElementById('uax-quick-err');
+  const submitBtn = document.getElementById('uax-quick-submit') as HTMLButtonElement | null;
+
+  try {
+    const savedCode = window.localStorage.getItem('uax_quick_login_code');
+    if (savedCode && codeInput) codeInput.value = savedCode;
+  } catch {
+    // Ignorar
+  }
+
+  toggleBtn?.addEventListener('click', () => {
+    if (!passInput) return;
+    const isHidden = passInput.type === 'password';
+    passInput.type = isHidden ? 'text' : 'password';
+    toggleBtn.textContent = isHidden ? 'Ocultar' : 'Ver';
+  });
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const codigo = (codeInput?.value ?? '').trim();
+    const password = passInput?.value ?? '';
+
+    const showErr = (msg: string) => {
+      if (errEl) {
+        errEl.textContent = msg;
+        errEl.hidden = false;
+      }
+    };
+
+    if (!codigo) {
+      showErr('Ingresa tu código universitario.');
+      codeInput?.focus();
+      return;
+    }
+    if (codigo.includes('@')) {
+      showErr('Ingresa solo tu código universitario, no tu correo Gmail.');
+      codeInput?.focus();
+      return;
+    }
+    if (!password) {
+      showErr('Ingresa tu contraseña para continuar.');
+      passInput?.focus();
+      return;
+    }
+
+    if (errEl) errEl.hidden = true;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span>Verificando cuenta...</span>';
+    }
+
+    try {
+      await authLogin({ codigo, pass: password });
+
+      try {
+        window.localStorage.setItem('uax_quick_login_code', codigo);
+      } catch {
+        // Ignorar
+      }
+
+      const prev = await loadUaxState();
+      await saveUaxState({
+        onboardingDone: true,
+        profileDone: true,
+        connections: {
+          erp: prev.connections.erp,
+          moodle: prev.connections.moodle,
+        },
+        profile: prev.profile,
+      });
+
+      void syncVoicePackOffline();
+      window.location.href = routePath('/panel');
+    } catch (err) {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = 'Ingresar <span>→</span>';
+      }
+      const message =
+        err instanceof UaxApiError || err instanceof Error
+          ? err.message
+          : 'No se pudo iniciar sesión. Verifica tu código, contraseña o conexión.';
+      showErr(message);
+    }
+  });
+</script>
+
+<style>
+  .ingresar-page {
+    flex: 1;
+    min-height: 100dvh;
+    background-color: #ffffff;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ingresar-hero {
+    position: relative;
+    padding: calc(34px + var(--safe-top)) 24px 44px;
+    background: linear-gradient(180deg, #12317e 0%, #0b2058 65%, #08163e 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .ingresar-hero__brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ingresar-hero__wordmark {
+    font-family: var(--font-display);
+    font-size: 3.1rem;
+    line-height: 0.96;
+    letter-spacing: 0.03em;
+    color: #ffffff;
+    margin-top: 2px;
+  }
+
+  .ingresar-hero__sub {
+    font-size: 0.96rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.9);
+    margin-top: 2px;
+  }
+
+  .ingresar-hero__curve {
+    position: absolute;
+    left: 0;
+    bottom: -1px;
+    width: 100%;
+    height: 26px;
+    display: block;
+  }
+
+  .ingresar-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 24px calc(24px + var(--safe-bottom));
+  }
+
+  .ingresar-back {
+    align-self: flex-start;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #233a8e;
+    margin-bottom: 14px;
+  }
+
+  .ingresar-intro {
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: #5b6785;
+    margin-bottom: 18px;
+  }
+
+  .ingresar-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .ingresar-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .ingresar-field label {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .ingresar-field input {
+    width: 100%;
+    height: 46px;
+    border-radius: 13px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    padding: 0 13px;
+    font-size: 0.92rem;
+    color: #0f172a;
+    outline: none;
+  }
+
+  .ingresar-field input:focus {
+    border-color: #233a8e;
+    background: #ffffff;
+  }
+
+  .ingresar-pass-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .ingresar-pass-wrap input {
+    padding-right: 68px;
+  }
+
+  .ingresar-eye {
+    position: absolute;
+    right: 8px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: #e2e8f0;
+    color: #1e293b;
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  .ingresar-err {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #dc2626;
+  }
+
+  .ingresar-err[hidden] {
+    display: none;
+  }
+
+  .ingresar-submit {
+    margin-top: 6px;
+    height: 48px;
+    border-radius: 14px;
+    background-color: #233a8e;
+    color: #ffffff;
+    font-size: 0.95rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 10px 24px rgba(35, 58, 142, 0.28);
+    transition: transform 0.15s ease, opacity 0.15s ease;
+  }
+
+  .ingresar-submit:active {
+    transform: scale(0.97);
+  }
+
+  .ingresar-submit:disabled {
+    opacity: 0.65;
+  }
+
+  .ingresar-footer {
+    margin-top: auto;
+    padding-top: 24px;
+    text-align: center;
+    font-size: 0.72rem;
+    line-height: 1.5;
+    color: #707c9c;
+  }
+</style>

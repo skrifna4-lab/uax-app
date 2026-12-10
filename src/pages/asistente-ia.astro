@@ -1,0 +1,198 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AppHeader from '../components/AppHeader.astro';
+import NeonALogo from '../components/NeonALogo.astro';
+---
+
+<BaseLayout title="Asistente IA" theme="dark" showBottomNav={true}>
+  <AppHeader />
+
+  <section class="ai-shell">
+    <div class="ai-hero">
+      <div class="ai-hero__orb">
+        <NeonALogo size={54} />
+      </div>
+      <h1>Asistente UAX</h1>
+      <p>Tu copiloto para el ERP, Moodle UAC y tus apuntes.</p>
+    </div>
+
+    <div class="ai-chips">
+      <button type="button" data-prompt="¿Qué tengo pendiente hoy?">¿Qué tengo pendiente hoy?</button>
+      <button type="button" data-prompt="Resume mi horario de hoy">Resume mi horario de hoy</button>
+      <button type="button" data-prompt="Leer próxima clase por voz">Leer próxima clase por voz</button>
+    </div>
+
+    <div id="uax-ai-log" class="ai-log">
+      <div class="ai-msg ai-msg--bot">
+        ¡Hola! Tengo sincronizados tus 4 cursos y tu entrega urgente de Cálculo II para hoy a las 7:30.
+      </div>
+    </div>
+
+    <form id="uax-ai-form" class="ai-input-bar">
+      <input id="uax-ai-input" type="text" placeholder="Pregúntale algo a UAX..." autocomplete="off" />
+      <button type="submit">Enviar</button>
+    </form>
+  </section>
+</BaseLayout>
+
+<script>
+  import { speakSpanish } from '../lib/tts';
+
+  const log = document.getElementById('uax-ai-log');
+  const form = document.getElementById('uax-ai-form');
+  const input = document.getElementById('uax-ai-input') as HTMLInputElement | null;
+
+  function replyFor(prompt: string): string {
+    const p = prompt.toLowerCase();
+    if (p.includes('pendiente')) {
+      return 'Tienes urgente la Ficha de Práctica 4 (Cálculo II, hoy 7:30 en PDF) y el Examen Parcial el 22 de mayo.';
+    }
+    if (p.includes('horario')) {
+      return 'Hoy tienes Cálculo II (8 a 6, Aula B-402), Estadística II (11 a 1) y Física I (9 a 11 y 6 a 8).';
+    }
+    if (p.includes('voz') || p.includes('leer')) {
+      const msg = 'Tu próxima clase es Cálculo Diferencial e Integral en el aula B 402 en 15 minutos.';
+      speakSpanish(msg);
+      return msg;
+    }
+    return 'Listo. Puedes revisar tus cursos en Mis Cursos o tus apuntes offline en Portafolio.';
+  }
+
+  function pushPrompt(text: string) {
+    if (!log || !text.trim()) return;
+    const u = document.createElement('div');
+    u.className = 'ai-msg ai-msg--user';
+    u.textContent = text;
+    log.appendChild(u);
+
+    const b = document.createElement('div');
+    b.className = 'ai-msg ai-msg--bot';
+    b.textContent = replyFor(text);
+    log.appendChild(b);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('[data-prompt]').forEach((btn) => {
+    btn.addEventListener('click', () => pushPrompt(btn.dataset.prompt ?? ''));
+  });
+
+  form?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!input) return;
+    pushPrompt(input.value);
+    input.value = '';
+  });
+</script>
+
+<style>
+  .ai-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .ai-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 10px 0 4px;
+  }
+
+  .ai-hero__orb {
+    width: 78px;
+    height: 78px;
+    border-radius: 9999px;
+    background: radial-gradient(circle, #101b3a 0%, #060a17 85%);
+    border: 1.5px solid rgba(46, 139, 255, 0.5);
+    box-shadow: 0 0 28px rgba(46, 139, 255, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 10px;
+  }
+
+  .ai-hero h1 {
+    font-size: 1.25rem;
+    font-weight: 800;
+  }
+
+  .ai-hero p {
+    font-size: 0.82rem;
+    color: #94a3b8;
+  }
+
+  .ai-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .ai-chips button {
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: #141c34;
+    border: 1px solid rgba(74, 128, 255, 0.25);
+    color: #bfdbfe;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .ai-log {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 170px;
+    max-height: 260px;
+    overflow-y: auto;
+    padding: 12px;
+    border-radius: 16px;
+    background: #0d1326;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  :global(.ai-msg) {
+    max-width: 86%;
+    padding: 10px 13px;
+    border-radius: 14px;
+    font-size: 0.83rem;
+    line-height: 1.4;
+  }
+
+  :global(.ai-msg--bot) {
+    align-self: flex-start;
+    background: #151e3a;
+    color: #e2e8f0;
+  }
+
+  :global(.ai-msg--user) {
+    align-self: flex-end;
+    background: var(--color-primary);
+    color: #ffffff;
+  }
+
+  .ai-input-bar {
+    display: flex;
+    gap: 8px;
+  }
+
+  .ai-input-bar input {
+    flex: 1;
+    height: 44px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #12182c;
+    padding: 0 14px;
+    font-size: 0.86rem;
+    color: #ffffff;
+  }
+
+  .ai-input-bar button {
+    padding: 0 16px;
+    border-radius: 12px;
+    background: var(--color-primary);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.85rem;
+  }
+</style>

@@ -1,0 +1,1198 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AppHeader from '../components/AppHeader.astro';
+import UrgentBanner from '../components/UrgentBanner.astro';
+import { NEXT_CLASS, RECENT_TASKS, ACTIVITIES } from '../lib/api';
+import { routePath } from '../lib/routes';
+---
+
+<BaseLayout title="Panel" theme="dark" showBottomNav={true}>
+  <AppHeader />
+
+  <!-- Banner silencioso de autoactualización (solo visible si hay nueva versión) -->
+  <a href={routePath('/actualizar')} id="uax-update-banner" class="update-banner" hidden>
+    <span class="update-banner__dot" aria-hidden="true"></span>
+    <span class="update-banner__text" id="uax-update-banner-text">Nueva versión de UAX disponible</span>
+    <span class="update-banner__cta">Actualizar</span>
+  </a>
+
+  <!-- Tarjeta Próxima Clase -->
+  <a href={routePath('/horario')} class="next-class-card" aria-label="Ver horario de próxima clase">
+    <div class="next-class-card__icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M11 2l1.6 4.4L17 8l-4.4 1.6L11 14l-1.6-4.4L5 8l4.4-1.6L11 2Zm7 10 1 2.7L21.7 16 19 17l-1 2.7L17 17l-2.7-1L17 14.7 18 12Z" />
+      </svg>
+    </div>
+    <div class="next-class-card__info">
+      <span class="next-class-card__label" id="uax-next-label">Verificando horario...</span>
+      <strong class="next-class-card__course" id="uax-next-course">Cargando próxima clase...</strong>
+    </div>
+    <span class="next-class-card__room" id="uax-next-room">UAC</span>
+  </a>
+
+  <UrgentBanner />
+
+  <!-- Tareas Recientes (Carrusel horizontal con portadas Pinterest cacheadas) -->
+  <section class="panel-section" aria-labelledby="heading-tareas">
+    <div class="section-head">
+      <h2 id="heading-tareas" class="section-head__title">Tareas Recientes</h2>
+      <div class="panel-head-actions">
+        <button type="button" id="uax-panel-sync" class="panel-sync-btn" title="Sincronizar Home">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+          <span>Sincronizar</span>
+        </button>
+        <a href={routePath('/tareas')} class="section-head__link">Ver todo</a>
+      </div>
+    </div>
+
+    <div id="uax-panel-tasks" class="tasks-carousel no-scrollbar"></div>
+  </section>
+
+  <!-- Actividades (Sincronizadas con Moodle + BD externa) -->
+  <section class="panel-section" aria-labelledby="heading-actividades">
+    <div class="section-head">
+      <h2 id="heading-actividades" class="section-head__title">Actividades</h2>
+      <div class="panel-head-actions">
+        <button type="button" id="uax-new-activity-btn" class="panel-sync-btn">+ Nueva</button>
+        <a href={routePath('/horario')} class="section-head__link">Ver todo</a>
+      </div>
+    </div>
+
+    <div id="uax-panel-activities" class="activities-list"></div>
+  </section>
+
+  <!-- Modal Detalle de Tarea -->
+  <div id="uax-task-sheet" class="uax-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="uax-task-sheet-title">
+    <div class="uax-sheet">
+      <div class="task-sheet__head">
+        <span id="uax-task-sheet-course" class="task-sheet__course">CURSO</span>
+        <button type="button" id="uax-task-sheet-close" aria-label="Cerrar">✕</button>
+      </div>
+      <h3 id="uax-task-sheet-title" class="task-sheet__title"></h3>
+      <p id="uax-task-sheet-desc" class="task-sheet__desc"></p>
+      <p id="uax-task-sheet-due" class="task-sheet__due"></p>
+      <div class="task-sheet__actions">
+        <a id="uax-task-sheet-open" href={routePath('/tareas')} class="task-sheet__btn" hidden>Abrir actividad →</a>
+        <a href={routePath('/tareas')} class="task-sheet__btn task-sheet__btn--ghost">Ir al módulo de Tareas</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Nueva Actividad Personal (Sincronizada local + BD) -->
+  <div id="uax-new-act-sheet" class="uax-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="uax-new-act-title">
+    <div class="uax-sheet">
+      <div class="task-sheet__head">
+        <span class="task-sheet__course">NUEVA ACTIVIDAD</span>
+        <button type="button" id="uax-new-act-close" aria-label="Cerrar">✕</button>
+      </div>
+      <h3 id="uax-new-act-title" class="task-sheet__title">Crear actividad o recordatorio</h3>
+      <form id="uax-new-act-form" class="new-act-form">
+        <input id="uax-new-act-name" type="text" placeholder="Ej. Repasar Física: Dinámica" required />
+        <input id="uax-new-act-due" type="text" placeholder="Fecha o nota (Ej. Hoy · 6:00 p.m.)" />
+        <textarea id="uax-new-act-desc" rows="2" placeholder="Detalle opcional..."></textarea>
+        <button type="submit" id="uax-new-act-submit" class="task-sheet__btn">Guardar y sincronizar</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de Auto-Actualización al iniciar Home -->
+  <div id="uax-update-modal" class="uax-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="uax-upd-modal-title">
+    <div class="uax-sheet">
+      <div class="task-sheet__head">
+        <span class="task-sheet__course" style="background:#10b981;color:#052e1e;">ACTUALIZACIÓN DISPONIBLE</span>
+        <button type="button" id="uax-upd-modal-close" aria-label="Cerrar">✕</button>
+      </div>
+      <h3 id="uax-upd-modal-title" class="task-sheet__title">Nueva versión de UAX lista</h3>
+      <p id="uax-upd-modal-desc" class="task-sheet__desc"></p>
+      <ul id="uax-upd-modal-log" class="upd-modal-log"></ul>
+      <div class="task-sheet__actions">
+        <a id="uax-upd-modal-go" href={routePath('/actualizar')} class="task-sheet__btn">Actualizar ahora →</a>
+        <button type="button" id="uax-upd-modal-later" class="task-sheet__btn task-sheet__btn--ghost">Más tarde</button>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import {
+    ACTIVITIES,
+    computeNextClassFromSchedule,
+    createUserActivity,
+    formatDueDate,
+    formatRemainingBadge,
+    getAulaRadar,
+    getErpSchedule,
+    getUserActivities,
+    hasCachedKey,
+    isAuthenticated,
+    NEXT_CLASS,
+    RECENT_TASKS,
+    updateUserActivity,
+    type AulaRadarItem,
+    type AulaUpcomingEvent,
+    type UserActivityItem,
+  } from '../lib/api';
+  import { loadUaxState, saveUaxState } from '../lib/storage';
+  import { routePath } from '../lib/routes';
+  import { checkForUpdate, getAutoCheckEnabled } from '../lib/updater';
+  import { playCachedWelcomeVoice, syncVoicePackOffline } from '../lib/tts';
+
+  function bindTaskButtons() {
+    const taskSheet = document.getElementById('uax-task-sheet');
+    const titleEl = document.getElementById('uax-task-sheet-title');
+    const courseEl = document.getElementById('uax-task-sheet-course');
+    const descEl = document.getElementById('uax-task-sheet-desc');
+    const dueEl = document.getElementById('uax-task-sheet-due');
+    const openLink = document.getElementById('uax-task-sheet-open') as HTMLAnchorElement | null;
+
+    document.querySelectorAll<HTMLButtonElement>('.task-card__cta').forEach((btn) => {
+      btn.onclick = () => {
+        if (titleEl) titleEl.textContent = btn.dataset.taskTitle ?? '';
+        if (courseEl) courseEl.textContent = btn.dataset.taskCourse ?? '';
+        if (descEl) descEl.textContent = btn.dataset.taskDesc ?? '';
+        if (dueEl) dueEl.textContent = `Fecha límite: ${btn.dataset.taskDue ?? ''}`;
+        if (openLink) {
+          const cid = btn.dataset.courseId;
+          const aid = btn.dataset.activityId;
+          if (cid && aid) {
+            const q = new URLSearchParams({
+              courseId: cid,
+              cmid: aid,
+              type: 'assign',
+              title: btn.dataset.taskTitle ?? '',
+              courseName: btn.dataset.taskCourse ?? '',
+            });
+            openLink.href = routePath(`/actividad?${q.toString()}`);
+            openLink.hidden = false;
+          } else {
+            openLink.hidden = true;
+          }
+        }
+        taskSheet?.classList.add('is-open');
+      };
+    });
+  }
+
+  function renderPanelTasks(container: HTMLElement | null, items: AulaRadarItem[]) {
+    if (!container) return;
+    container.innerHTML = '';
+
+    if (items.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'task-card';
+      empty.style.padding = '18px';
+      empty.innerHTML =
+        '<strong style="color:#fff;font-size:0.95rem;">Sin entregas pendientes ✓</strong><p style="color:#94a3b8;font-size:0.8rem;margin-top:6px;">Todas tus tareas abiertas ya fueron entregadas.</p>';
+      container.appendChild(empty);
+      return;
+    }
+
+    for (const item of items.slice(0, 8)) {
+      const article = document.createElement('article');
+      article.className = 'task-card';
+
+      const dueHuman = item.due_12h || (item.due ? formatDueDate(item.due) : 'Sin fecha límite');
+      const badgeTag = formatRemainingBadge(item.remaining_seconds, item.state, item.delivery_label);
+      const coverSrc = item.cover_image || '/images/tarea-banner.jpg';
+      const topType =
+        item.state === 'submitted'
+          ? 'ENTREGADO'
+          : item.state === 'draft'
+            ? 'BORRADOR'
+            : item.state === 'closed_overdue'
+              ? 'VENCIDO'
+              : item.delivery_label?.toUpperCase() || 'NO ENTREGADO';
+
+      article.innerHTML = `
+        <div class="task-card__media">
+          <img src="${coverSrc.replace(/"/g, '&quot;')}" alt="" class="task-card__img" loading="lazy" />
+          <div class="task-card__scrim" aria-hidden="true"></div>
+          <div class="task-card__top-badges">
+            <span class="task-card__type">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z" />
+              </svg>
+              <span class="task-card__type-txt"></span>
+            </span>
+            <span class="task-card__due-badge"></span>
+          </div>
+          <div class="task-card__overlay-text">
+            <span class="task-card__course-pill"></span>
+            <h3 class="task-card__title"></h3>
+          </div>
+        </div>
+        <div class="task-card__footer">
+          <div class="task-card__date"><span>Entrega: <strong></strong></span></div>
+          <button type="button" class="task-card__cta">Ver Detalles <span>→</span></button>
+        </div>
+      `;
+
+      const typeTxt = article.querySelector('.task-card__type-txt');
+      if (typeTxt) typeTxt.textContent = topType;
+      const dueBadge = article.querySelector('.task-card__due-badge');
+      if (dueBadge) dueBadge.textContent = badgeTag;
+      const coursePill = article.querySelector('.task-card__course-pill');
+      if (coursePill) coursePill.textContent = item.course.toUpperCase().slice(0, 32);
+      const titleNode = article.querySelector('.task-card__title');
+      if (titleNode) titleNode.textContent = item.title;
+      const dateStrong = article.querySelector('.task-card__date strong');
+      if (dateStrong) dateStrong.textContent = dueHuman;
+
+      const cta = article.querySelector('.task-card__cta') as HTMLButtonElement | null;
+      if (cta) {
+        cta.dataset.taskTitle = item.title;
+        cta.dataset.taskCourse = item.course;
+        cta.dataset.taskDue = dueHuman;
+        cta.dataset.taskDesc = item.intro
+          ? `${item.delivery_label || item.status} — ${item.intro}`
+          : `Estado: ${item.delivery_label || item.status}`;
+        cta.dataset.courseId = String(item.course_id);
+        cta.dataset.activityId = String(item.activity_id);
+      }
+
+      container.appendChild(article);
+    }
+
+    bindTaskButtons();
+  }
+
+  function renderPanelActivities(
+    container: HTMLElement | null,
+    userActivities: UserActivityItem[],
+    events: AulaUpcomingEvent[],
+    completed: Set<string>,
+    onToggleMoodle: (id: string, card: HTMLElement) => void,
+    onToggleUserAct: (act: UserActivityItem, card: HTMLElement) => void
+  ) {
+    if (!container) return;
+    container.innerHTML = '';
+
+    for (const act of userActivities) {
+      const isDone = act.completed || completed.has(act.id);
+      const accent = act.accent === 'purple' ? 'purple' : 'blue';
+      const article = document.createElement('article');
+      article.className = `activity-card activity-card--${accent}${isDone ? ' is-completed' : ''}`;
+      article.dataset.activityId = act.id;
+      article.innerHTML = `
+        <span class="activity-card__accent" aria-hidden="true"></span>
+        <button type="button" class="activity-card__check" aria-label="Marcar actividad">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+        </button>
+        <div class="activity-card__body">
+          <div class="activity-card__meta-top">
+            <span class="activity-card__type">MI ACTIVIDAD</span>
+            <span class="activity-card__modality"><span class="activity-card__dot activity-card__dot--green"></span></span>
+          </div>
+          <h3 class="activity-card__title"></h3>
+          <div class="activity-card__chips">
+            <span class="activity-chip"></span>
+            <span class="activity-chip"></span>
+          </div>
+        </div>
+      `;
+      const modEl = article.querySelector('.activity-card__modality');
+      if (modEl) modEl.lastChild!.textContent = act.modality || 'Personal';
+      const titleEl = article.querySelector('.activity-card__title');
+      if (titleEl) titleEl.textContent = act.title;
+      const chips = article.querySelectorAll('.activity-chip');
+      if (chips[0]) chips[0].textContent = act.due_label || 'Sincronizada';
+      if (chips[1]) chips[1].textContent = act.time_range || act.description || 'Nube UAX ✓';
+      article
+        .querySelector('.activity-card__check')
+        ?.addEventListener('click', () => onToggleUserAct(act, article));
+      container.appendChild(article);
+    }
+
+    events.slice(0, 6).forEach((ev, idx) => {
+      const id = String(ev.id ?? `ev-${idx}`);
+      const accent = idx % 2 === 0 ? 'blue' : 'purple';
+      const title = ev.title || ev.name || 'Actividad académica';
+      const courseLabel =
+        typeof ev.course === 'string'
+          ? ev.course
+          : ev.course?.fullname || ev.coursename || 'Moodle UAC';
+      const dateText = ev.timestart
+        ? new Date(ev.timestart * 1000).toLocaleDateString('es-PE', { day: '2-digit', month: 'short' })
+        : 'Próximo';
+      const timeText = ev.timestart
+        ? new Date(ev.timestart * 1000).toLocaleTimeString('es-PE', {
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true,
+          })
+        : ev.formattedtime || 'Aula Virtual';
+
+      const article = document.createElement('article');
+      article.className = `activity-card activity-card--${accent}${completed.has(id) ? ' is-completed' : ''}`;
+      article.dataset.activityId = id;
+
+      article.innerHTML = `
+        <span class="activity-card__accent" aria-hidden="true"></span>
+        <button type="button" class="activity-card__check" aria-label="Marcar actividad">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+        </button>
+        <div class="activity-card__body">
+          <div class="activity-card__meta-top">
+            <span class="activity-card__type"></span>
+            <span class="activity-card__modality"><span class="activity-card__dot activity-card__dot--green"></span>Aula Virtual</span>
+          </div>
+          <h3 class="activity-card__title"></h3>
+          <div class="activity-card__chips">
+            <span class="activity-chip"></span>
+            <span class="activity-chip"></span>
+          </div>
+        </div>
+      `;
+
+      const typeEl = article.querySelector('.activity-card__type');
+      if (typeEl) typeEl.textContent = (ev.modulename || 'EVENTO').toUpperCase();
+      const titleEl = article.querySelector('.activity-card__title');
+      if (titleEl) titleEl.textContent = title;
+      const chips = article.querySelectorAll('.activity-chip');
+      if (chips[0]) chips[0].textContent = `${dateText} · ${courseLabel.slice(0, 24)}`;
+      if (chips[1]) chips[1].textContent = timeText;
+
+      article
+        .querySelector('.activity-card__check')
+        ?.addEventListener('click', () => onToggleMoodle(id, article));
+      container.appendChild(article);
+    });
+
+    if (userActivities.length === 0 && events.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'activity-card activity-card--blue';
+      empty.innerHTML =
+        '<div class="activity-card__body"><h3 class="activity-card__title" style="margin:0;">Sin actividades próximas</h3><p style="color:#94a3b8;font-size:0.8rem;margin-top:4px;">Pulsa "+ Nueva" para guardar tu propio recordatorio sincronizado.</p></div>';
+      container.appendChild(empty);
+    }
+  }
+
+  function renderGuestPreview(containerTasks: HTMLElement | null, containerActs: HTMLElement | null) {
+    const nextLabelEl = document.getElementById('uax-next-label');
+    const nextCourseEl = document.getElementById('uax-next-course');
+    const nextRoomEl = document.getElementById('uax-next-room');
+    if (nextLabelEl) nextLabelEl.textContent = NEXT_CLASS.label;
+    if (nextCourseEl) nextCourseEl.textContent = NEXT_CLASS.course;
+    if (nextRoomEl) nextRoomEl.textContent = NEXT_CLASS.room;
+
+    if (containerTasks) {
+      renderPanelTasks(
+        containerTasks,
+        RECENT_TASKS.map((t, i) => ({
+          course_id: i + 1,
+          course: t.courseTag,
+          activity_id: i + 1,
+          title: t.title,
+          intro: t.description,
+          url: '/tareas',
+          state: 'ready',
+          urgency: 'normal',
+          status: 'Modo vista previa',
+          delivery_label: t.badge,
+          due: t.dueDate,
+          due_12h: t.dueDate,
+          can_submit: false,
+          cover_image: t.image,
+        }))
+      );
+    }
+    if (containerActs) {
+      renderPanelActivities(
+        containerActs,
+        ACTIVITIES.map((a) => ({
+          id: a.id,
+          kind: 'actividad',
+          title: a.title,
+          description: a.modality,
+          due_label: a.date,
+          time_range: a.timeRange,
+          modality: a.modality,
+          accent: a.accent,
+          completed: false,
+        })),
+        [],
+        new Set(),
+        () => {},
+        () => {}
+      );
+    }
+  }
+
+  async function initPanel() {
+    const setLoading = (show: boolean, text?: string) =>
+      window.dispatchEvent(new CustomEvent('uax:loading', { detail: { show, text } }));
+
+    try {
+      const playNow = sessionStorage.getItem('uax_play_welcome_now') === '1';
+      const alreadyPlayed = sessionStorage.getItem('uax_welcome_played') === '1';
+      if (playNow || !alreadyPlayed) {
+        sessionStorage.removeItem('uax_play_welcome_now');
+        sessionStorage.setItem('uax_welcome_played', '1');
+        playCachedWelcomeVoice();
+      }
+    } catch {
+      playCachedWelcomeVoice();
+    }
+
+    getAutoCheckEnabled().then(async (enabled) => {
+      if (!enabled) return;
+      const res = await checkForUpdate();
+      if (res.hasUpdate && res.remote) {
+        const banner = document.getElementById('uax-update-banner');
+        const text = document.getElementById('uax-update-banner-text');
+        if (text) text.textContent = `Nueva versión v${res.remote.version} lista`;
+        if (banner) banner.hidden = false;
+
+        try {
+          const dismissedVer = sessionStorage.getItem('uax_dismissed_update_v');
+          if (dismissedVer !== res.remote.version) {
+            const updModal = document.getElementById('uax-update-modal');
+            const updTitle = document.getElementById('uax-upd-modal-title');
+            const updDesc = document.getElementById('uax-upd-modal-desc');
+            const updLog = document.getElementById('uax-upd-modal-log');
+            if (updTitle) updTitle.textContent = `Actualización v${res.remote.version} disponible`;
+            if (updDesc) {
+              updDesc.textContent = `Tu versión actual es v${res.installed.versionName}. Actualiza para recibir las mejoras más recientes.`;
+            }
+            if (updLog) {
+              updLog.innerHTML = '';
+              for (const line of (res.remote.changelog || []).slice(0, 4)) {
+                const li = document.createElement('li');
+                li.textContent = line;
+                updLog.appendChild(li);
+              }
+            }
+            const closeUpd = () => {
+              updModal?.classList.remove('is-open');
+              try {
+                sessionStorage.setItem('uax_dismissed_update_v', res.remote!.version);
+              } catch {}
+            };
+            document.getElementById('uax-upd-modal-close')?.addEventListener('click', closeUpd);
+            document.getElementById('uax-upd-modal-later')?.addEventListener('click', closeUpd);
+            updModal?.classList.add('is-open');
+          }
+        } catch {
+          // Ignorar
+        }
+      }
+    });
+
+    const state = await loadUaxState();
+    const completed = new Set(state.completedActivities);
+
+    const handleToggleMoodle = async (id: string, card: Element | null) => {
+      if (completed.has(id)) {
+        completed.delete(id);
+        card?.classList.remove('is-completed');
+      } else {
+        completed.add(id);
+        card?.classList.add('is-completed');
+        window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Actividad marcada como completada ✓' }));
+      }
+      await saveUaxState({ completedActivities: Array.from(completed) });
+    };
+
+    const handleToggleUserActivity = async (act: UserActivityItem, card: Element | null) => {
+      const nextDone = !act.completed;
+      act.completed = nextDone;
+      card?.classList.toggle('is-completed', nextDone);
+      if (nextDone) completed.add(act.id);
+      else completed.delete(act.id);
+      await saveUaxState({ completedActivities: Array.from(completed) });
+      void updateUserActivity(act.id, { completed: nextDone });
+    };
+
+    const taskSheet = document.getElementById('uax-task-sheet');
+    document.getElementById('uax-task-sheet-close')?.addEventListener('click', () => {
+      taskSheet?.classList.remove('is-open');
+    });
+    taskSheet?.addEventListener('click', (e) => {
+      if (e.target === taskSheet) taskSheet.classList.remove('is-open');
+    });
+
+    const newActSheet = document.getElementById('uax-new-act-sheet');
+    document.getElementById('uax-new-activity-btn')?.addEventListener('click', () => {
+      newActSheet?.classList.add('is-open');
+    });
+    document.getElementById('uax-new-act-close')?.addEventListener('click', () => {
+      newActSheet?.classList.remove('is-open');
+    });
+
+    const tasksContainer = document.getElementById('uax-panel-tasks');
+    const actsContainer = document.getElementById('uax-panel-activities');
+
+    if (!(await isAuthenticated())) {
+      renderGuestPreview(tasksContainer, actsContainer);
+      return;
+    }
+
+    let cachedEvents: AulaUpcomingEvent[] = [];
+    let cachedUserActs: UserActivityItem[] = [];
+
+    const loadHomeData = async (forceRefresh = false) => {
+      const hasSchedCache = await hasCachedKey('erp:schedule:current');
+      if (forceRefresh || !hasSchedCache) {
+        setLoading(
+          true,
+          forceRefresh ? 'Sincronizando tu Home UAX...' : 'Descargando tus clases y tareas...'
+        );
+      }
+
+      if (tasksContainer && !tasksContainer.children.length) {
+        tasksContainer.innerHTML =
+          '<div class="task-card" style="padding:18px;"><strong style="color:#fff;font-size:0.88rem;">Consultando Moodle en vivo...</strong><p style="color:#94a3b8;font-size:0.78rem;margin-top:6px;">Verificando tareas recientes y entregas disponibles.</p></div>';
+      }
+
+      void syncVoicePackOffline();
+
+      const applySchedule = (classes: Array<any>) => {
+        const next = computeNextClassFromSchedule(classes || []);
+        if (next) {
+          const nextLabelEl = document.getElementById('uax-next-label');
+          const nextCourseEl = document.getElementById('uax-next-course');
+          const nextRoomEl = document.getElementById('uax-next-room');
+          if (nextLabelEl) nextLabelEl.textContent = next.label;
+          if (nextCourseEl) nextCourseEl.textContent = next.course;
+          if (nextRoomEl) nextRoomEl.textContent = next.room;
+        }
+      };
+
+      const applyRadar = (radar: { items?: AulaRadarItem[]; upcoming_events?: AulaUpcomingEvent[] }) => {
+        const pendingTasks = (radar.items || []).filter(
+          (t) => t.state === 'ready' || t.state === 'draft'
+        );
+        renderPanelTasks(tasksContainer, pendingTasks);
+        cachedEvents = Array.isArray(radar.upcoming_events) ? radar.upcoming_events : [];
+        renderPanelActivities(
+          actsContainer,
+          cachedUserActs,
+          cachedEvents,
+          completed,
+          handleToggleMoodle,
+          handleToggleUserActivity
+        );
+      };
+
+      const applyUserActs = (acts: UserActivityItem[]) => {
+        cachedUserActs = acts || [];
+        renderPanelActivities(
+          actsContainer,
+          cachedUserActs,
+          cachedEvents,
+          completed,
+          handleToggleMoodle,
+          handleToggleUserActivity
+        );
+      };
+
+      const schedPromise = getErpSchedule({
+        refresh: forceRefresh,
+        onRevalidate: (fresh) => applySchedule(fresh.classes || []),
+      })
+        .then((res) => applySchedule(res.data.classes || []))
+        .catch(() => {});
+
+      const radarPromise = getAulaRadar({
+        refresh: true,
+        onRevalidate: (fresh) => applyRadar(fresh),
+      })
+        .then((res) => applyRadar(res.data))
+        .catch(() => {});
+
+      const actsPromise = getUserActivities('actividad', forceRefresh, (fresh) =>
+        applyUserActs(fresh)
+      )
+        .then((res) => applyUserActs(res.data))
+        .catch(() => {});
+
+      try {
+        await Promise.allSettled([schedPromise, radarPromise, actsPromise]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    document.getElementById('uax-panel-sync')?.addEventListener('click', () => loadHomeData(true));
+    document.getElementById('uax-new-act-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = (document.getElementById('uax-new-act-name') as HTMLInputElement | null)?.value.trim();
+      const due = (document.getElementById('uax-new-act-due') as HTMLInputElement | null)?.value.trim();
+      const desc = (document.getElementById('uax-new-act-desc') as HTMLTextAreaElement | null)?.value.trim();
+      if (!title) return;
+
+      const created = await createUserActivity({
+        kind: 'actividad',
+        title,
+        due_label: due || 'Hoy',
+        description: desc || '',
+        modality: 'Personal',
+      });
+      cachedUserActs = [created, ...cachedUserActs];
+      renderPanelActivities(
+        actsContainer,
+        cachedUserActs,
+        cachedEvents,
+        completed,
+        handleToggleMoodle,
+        handleToggleUserActivity
+      );
+      (document.getElementById('uax-new-act-form') as HTMLFormElement | null)?.reset();
+      newActSheet?.classList.remove('is-open');
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Actividad guardada y sincronizada ✓' }));
+    });
+
+    await loadHomeData(false);
+  }
+
+  initPanel();
+</script>
+
+<style>
+  .update-banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 13px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(44, 106, 246, 0.18));
+    border: 1px solid rgba(58, 227, 156, 0.35);
+    margin-bottom: 12px;
+  }
+
+  .update-banner[hidden] {
+    display: none;
+  }
+
+  .update-banner__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #3ae39c;
+    flex-shrink: 0;
+  }
+
+  .update-banner__text {
+    flex: 1;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #ecfdf5;
+  }
+
+  .update-banner__cta {
+    padding: 5px 11px;
+    border-radius: 9px;
+    background: #3ae39c;
+    color: #052e1e;
+    font-size: 0.74rem;
+    font-weight: 800;
+  }
+
+  .next-class-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 13px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #161f3b 0%, #11182f 100%);
+    border: 1px solid rgba(99, 120, 224, 0.28);
+    margin-bottom: 12px;
+    transition: transform 0.16s ease;
+  }
+
+  .next-class-card:active {
+    transform: scale(0.98);
+  }
+
+  .next-class-card__icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: rgba(73, 82, 230, 0.26);
+    color: #b7c2ff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .next-class-card__info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .next-class-card__label {
+    font-size: 0.72rem;
+    color: #9ba7c2;
+    line-height: 1.2;
+  }
+
+  .next-class-card__course {
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .next-class-card__room {
+    padding: 7px 14px;
+    border-radius: 10px;
+    background-color: var(--color-indigo-pill);
+    color: #ffffff;
+    font-size: 0.84rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .panel-section {
+    margin-bottom: 20px;
+  }
+
+  .tasks-carousel {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    margin-right: -16px;
+    padding-right: 16px;
+  }
+
+  :global(.task-card) {
+    flex: 0 0 90%;
+    scroll-snap-align: start;
+    border-radius: 20px;
+    background-color: #131a30;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  }
+
+  :global(.task-card__media) {
+    position: relative;
+    height: 196px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 13px 14px;
+  }
+
+  :global(.task-card__img) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  :global(.task-card__scrim) {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgba(12, 18, 34, 0.12) 0%,
+      rgba(17, 24, 46, 0.62) 55%,
+      #131a30 100%
+    );
+  }
+
+  :global(.task-card__top-badges) {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  :global(.task-card__type) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(15, 22, 42, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #e2e8f0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+
+  :global(.task-card__due-badge) {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background-color: var(--color-urgent);
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  :global(.task-card__overlay-text) {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  :global(.task-card__course-pill) {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 7px;
+    background-color: var(--color-primary);
+    color: #ffffff;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+
+  :global(.task-card__title) {
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1.28;
+    color: #ffffff;
+  }
+
+  :global(.task-card__footer) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px 13px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: #131a30;
+  }
+
+  :global(.task-card__date) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.76rem;
+    color: #9ba7c2;
+  }
+
+  :global(.task-card__date strong) {
+    color: #ffffff;
+    font-weight: 600;
+  }
+
+  :global(.task-card__cta) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background-color: var(--color-primary);
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 700;
+    transition: transform 0.15s ease;
+  }
+
+  :global(.task-card__cta:active) {
+    transform: scale(0.95);
+  }
+
+  .activities-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  :global(.activity-card) {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 14px 14px 18px;
+    border-radius: 16px;
+    background-color: #11172a;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    overflow: hidden;
+    transition: opacity 0.2s ease;
+  }
+
+  :global(.activity-card.is-completed) {
+    opacity: 0.62;
+  }
+
+  :global(.activity-card__accent) {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 5px;
+    border-radius: 16px 0 0 16px;
+  }
+
+  :global(.activity-card--blue .activity-card__accent) {
+    background-color: var(--color-accent-blue);
+  }
+
+  :global(.activity-card--purple .activity-card__accent) {
+    background-color: var(--color-accent-purple);
+  }
+
+  :global(.activity-card__check) {
+    width: 24px;
+    height: 24px;
+    margin-top: 2px;
+    border-radius: 7px;
+    border: 2px solid var(--color-accent-blue);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: transparent;
+    flex-shrink: 0;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  :global(.activity-card--purple .activity-card__check) {
+    border-color: var(--color-accent-purple);
+  }
+
+  :global(.activity-card.is-completed .activity-card__check) {
+    background-color: var(--color-accent-blue);
+    color: #ffffff;
+  }
+
+  :global(.activity-card--purple.is-completed .activity-card__check) {
+    background-color: var(--color-accent-purple);
+  }
+
+  :global(.activity-card__body) {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+    z-index: 2;
+  }
+
+  :global(.activity-card__meta-top) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+
+  :global(.activity-card__type) {
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+
+  :global(.activity-card--blue .activity-card__type) {
+    background-color: rgba(74, 128, 255, 0.16);
+    color: #7ea8ff;
+  }
+
+  :global(.activity-card--purple .activity-card__type) {
+    background-color: rgba(142, 68, 247, 0.18);
+    color: #bc8cff;
+  }
+
+  :global(.activity-card__modality) {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+
+  :global(.activity-card--blue .activity-card__modality) {
+    color: #3ae39c;
+  }
+
+  :global(.activity-card--purple .activity-card__modality) {
+    color: #eab308;
+  }
+
+  :global(.activity-card__dot) {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+  }
+
+  :global(.activity-card__dot--green) { background-color: #3ae39c; }
+  :global(.activity-card__dot--amber) { background-color: #eab308; }
+
+  :global(.activity-card__title) {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: #ffffff;
+    margin-bottom: 10px;
+  }
+
+  :global(.activity-card.is-completed .activity-card__title) {
+    text-decoration: line-through;
+  }
+
+  :global(.activity-card__chips) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  :global(.activity-chip) {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 9px;
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    font-size: 0.72rem;
+    color: #9ba7c2;
+  }
+
+  .activity-card__more {
+    position: relative;
+    z-index: 2;
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+    font-size: 1rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .activity-card__watermark {
+    position: absolute;
+    right: 6px;
+    bottom: -8px;
+    color: rgba(255, 255, 255, 0.04);
+    pointer-events: none;
+  }
+
+  .task-sheet__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .task-sheet__course {
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: var(--color-primary);
+    color: #ffffff;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+
+  .task-sheet__head button {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+  }
+
+  .task-sheet__title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  .task-sheet__desc {
+    font-size: 0.86rem;
+    color: #94a3b8;
+    margin-bottom: 8px;
+  }
+
+  .task-sheet__due {
+    font-size: 0.8rem;
+    color: #cbd5e1;
+    margin-bottom: 14px;
+  }
+
+  .task-sheet__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .task-sheet__btn {
+    display: block;
+    width: 100%;
+    text-align: center;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--color-primary);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.88rem;
+  }
+
+  .task-sheet__btn[hidden] {
+    display: none;
+  }
+
+  .task-sheet__btn--ghost {
+    background: rgba(255, 255, 255, 0.08);
+    color: #dbeafe;
+  }
+
+  .panel-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .panel-sync-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(74, 128, 255, 0.14);
+    border: 1px solid rgba(74, 128, 255, 0.28);
+    color: #93c5fd;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  .new-act-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 8px;
+  }
+
+  .new-act-form input,
+  .new-act-form textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #0c1222;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #f8fafc;
+    font-size: 0.84rem;
+  }
+
+  .upd-modal-log {
+    margin: 0 0 14px 18px;
+    font-size: 0.8rem;
+    color: #cbd5e1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+</style>

@@ -1,0 +1,178 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Carga" showBottomNav={false} theme="navy" fullBleed={true}>
+  <section class="splash-screen" id="uax-splash" aria-label="Pantalla de carga inicial">
+    <div class="splash-screen__bg" aria-hidden="true"></div>
+    <div class="splash-screen__overlay" aria-hidden="true"></div>
+
+    <div class="splash-screen__center">
+      <h1 class="splash-screen__brand">UAX</h1>
+      <div class="splash-screen__spinner" role="progressbar" aria-label="Cargando recursos"></div>
+    </div>
+
+    <p class="splash-screen__status" id="uax-splash-status">Verificando recursos y conexión...</p>
+  </section>
+</BaseLayout>
+
+<script>
+  import {
+    getAulaCourses,
+    getAulaRadar,
+    getErpSchedule,
+    getUserActivities,
+    hasCachedKey,
+    isAuthenticated,
+  } from '../lib/api';
+  import { getNetworkStatus } from '../lib/cache';
+  import { loadUaxState } from '../lib/storage';
+  import { routePath } from '../lib/routes';
+
+  async function bootApp() {
+    const statusEl = document.getElementById('uax-splash-status');
+    const splashEl = document.getElementById('uax-splash');
+    const params = new URLSearchParams(window.location.search);
+    const stay = params.get('stay') === '1';
+
+    let target = routePath('/bienvenida');
+    let waitDelayMs = 450;
+
+    try {
+      const [net, state, authed] = await Promise.all([
+        getNetworkStatus(),
+        loadUaxState(),
+        isAuthenticated(),
+      ]);
+
+      if (state.onboardingDone && state.profileDone) {
+        target = routePath('/panel');
+        if (!net.connected) {
+          if (statusEl) statusEl.textContent = 'Sin conexión · Abriendo modo offline...';
+          waitDelayMs = 150;
+        } else if (authed) {
+          const [hasRadar, hasSched] = await Promise.all([
+            hasCachedKey('aula:radar'),
+            hasCachedKey('erp:schedule:current'),
+          ]);
+
+          if (hasRadar && hasSched) {
+            if (statusEl) statusEl.textContent = 'Actualizando tareas en vivo...';
+            await Promise.race([
+              getAulaRadar({ refresh: true }),
+              new Promise((r) => setTimeout(r, 3_500)),
+            ]);
+            waitDelayMs = 80;
+          } else {
+            if (statusEl) statusEl.textContent = 'Cargando tu horario, cursos y tareas en vivo...';
+            await Promise.race([
+              Promise.allSettled([
+                getErpSchedule(),
+                getAulaRadar({ refresh: true }),
+                getAulaCourses(),
+                getUserActivities('actividad'),
+              ]),
+              new Promise((r) => setTimeout(r, 7_000)),
+            ]);
+            waitDelayMs = 80;
+          }
+        }
+      } else {
+        if (statusEl) {
+          statusEl.textContent = net.connected
+            ? 'Conexión lista · Iniciando UAX...'
+            : 'Sin conexión · Modo offline...';
+        }
+      }
+    } catch {
+      if (statusEl) statusEl.textContent = 'Iniciando UAX...';
+    }
+
+    if (!stay) {
+      const timer = window.setTimeout(() => {
+        window.location.replace(target);
+      }, waitDelayMs);
+
+      splashEl?.addEventListener('click', () => {
+        window.clearTimeout(timer);
+        window.location.href = target;
+      });
+    }
+  }
+
+  bootApp();
+</script>
+
+<style>
+  .splash-screen {
+    position: relative;
+    flex: 1;
+    min-height: 100dvh;
+    width: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background-color: #06102b;
+    cursor: pointer;
+  }
+
+  .splash-screen__bg {
+    position: absolute;
+    inset: 0;
+    background-image: url('/images/uac-facade.png');
+    background-size: cover;
+    background-position: center center;
+  }
+
+  .splash-screen__overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgba(6, 16, 43, 0.12) 0%,
+      rgba(6, 14, 34, 0.18) 60%,
+      rgba(5, 10, 26, 0.36) 100%
+    );
+  }
+
+  .splash-screen__center {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 28px;
+    animation: fadeUp 0.45s var(--ease-smooth) forwards;
+  }
+
+  .splash-screen__brand {
+    font-family: var(--font-display);
+    font-size: 4.6rem;
+    line-height: 0.95;
+    letter-spacing: 0.02em;
+    color: #ffffff;
+    text-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  }
+
+  .splash-screen__spinner {
+    width: 46px;
+    height: 46px;
+    border-radius: 9999px;
+    border: 5px solid rgba(255, 255, 255, 0.25);
+    border-top-color: #ffffff;
+    border-right-color: #ffffff;
+    border-bottom-color: #ffffff;
+    animation: spin 0.95s linear infinite;
+  }
+
+  .splash-screen__status {
+    position: absolute;
+    bottom: calc(28px + var(--safe-bottom));
+    z-index: 2;
+    font-size: 0.76rem;
+    color: rgba(226, 232, 240, 0.72);
+    letter-spacing: 0.02em;
+  }
+</style>

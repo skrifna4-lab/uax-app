@@ -1,0 +1,498 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CondorLogo from '../components/CondorLogo.astro';
+---
+
+<BaseLayout title="Permisos" showBottomNav={false} theme="light" fullBleed={true}>
+  <section class="perm-page">
+    <header class="perm-top">
+      <CondorLogo color="#0e276b" size={56} />
+    </header>
+
+    <div class="perm-heading-wrap">
+      <span class="perm-heading__bar" aria-hidden="true"></span>
+      <h1 class="perm-heading__title">
+        Concedenos<br />Todos Estos<br />Permisos
+      </h1>
+    </div>
+
+    <div class="perm-deck" id="uax-perm-deck">
+      <!-- Capas traseras apiladas a la izquierda (igual al diseño) -->
+      <div class="perm-stack perm-stack--back" aria-hidden="true">
+        <span class="perm-stack__grip"></span>
+      </div>
+      <div class="perm-stack perm-stack--mid" aria-hidden="true">
+        <span class="perm-stack__grip"></span>
+      </div>
+
+      <!-- Tarjeta 1: Notificaciones -->
+      <article class="perm-card is-active" data-step="0" style="--card-bg: #306e7b;">
+        <div class="perm-card__art" aria-hidden="true">
+          <svg viewBox="0 0 260 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Portapapeles con checkmarks -->
+            <rect x="42" y="42" width="128" height="170" rx="12" fill="#E39B4D" opacity="0.58" />
+            <rect x="54" y="56" width="104" height="142" rx="6" fill="#DCE5F2" opacity="0.72" />
+            <rect x="86" y="32" width="40" height="18" rx="6" fill="#64748B" opacity="0.65" />
+            <circle cx="106" cy="36" r="6" fill="#334155" opacity="0.6" />
+            <path d="M68 82l6 6 12-12M68 112l6 6 12-12M68 142l6 6 12-12" stroke="#1E40AF" stroke-width="4" stroke-linecap="round" opacity="0.5" />
+            <path d="M96 82h46M96 92h38M96 112h46M96 122h34M96 142h44" stroke="#334155" stroke-width="4" stroke-linecap="round" opacity="0.45" />
+            <!-- Sobre azul -->
+            <path d="M24 148L106 200L188 148V248H24V148Z" fill="#23489B" opacity="0.68" />
+            <path d="M24 248L90 186L106 198L122 186L188 248H24Z" fill="#1A3678" opacity="0.75" />
+            <!-- Círculo azul con campana -->
+            <circle cx="192" cy="112" r="56" fill="#124A94" opacity="0.78" />
+            <path d="M192 80c-13 0-22 10-22 23v14l-7 9h58l-7-9v-14c0-13-9-23-22-23Zm-8 50a8 8 0 0 0 16 0h-16Z" fill="#CBD5E1" opacity="0.7" />
+            <!-- Mano tocando -->
+            <path d="M206 130c-4 0-7 3-7 7v46l-10-8c-4-3-10-2-12 2-2 4-1 9 3 12l30 28h36v-44l-24-38c-3-4-9-5-16-5Z" fill="#B58958" opacity="0.82" />
+            <path d="M222 214l38 30v40h-46l-12-54 20-16Z" fill="#0F172A" opacity="0.85" />
+          </svg>
+        </div>
+
+        <div class="perm-card__body">
+          <h2 class="perm-card__title">Las<br />Notificaciones</h2>
+          <ul class="perm-card__list">
+            <li>Avisar actividades.</li>
+            <li>Reproducir sonido.</li>
+            <li>Voz de avisos.</li>
+          </ul>
+          <div class="perm-card__actions">
+            <button type="button" class="perm-card__allow" data-allow="notifications">Permitir</button>
+            <button type="button" class="perm-card__info" data-info="notifications" aria-label="Más información sobre notificaciones">i</button>
+          </div>
+        </div>
+      </article>
+
+      <!-- Tarjeta 2: Voz y Audio (TTS) -->
+      <article class="perm-card" data-step="1" style="--card-bg: #325086;">
+        <div class="perm-card__art" aria-hidden="true">
+          <svg viewBox="0 0 260 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="176" cy="128" r="64" fill="#1B3263" opacity="0.65" />
+            <path d="M142 114h24l28-22v72l-28-22h-24v-28Z" fill="#CBD5E1" opacity="0.45" />
+            <path d="M206 106c10 12 10 32 0 44M220 92c17 20 17 52 0 72" stroke="#93C5FD" stroke-width="6" stroke-linecap="round" opacity="0.55" />
+          </svg>
+        </div>
+
+        <div class="perm-card__body">
+          <h2 class="perm-card__title">Voz y<br />Audio TTS</h2>
+          <ul class="perm-card__list">
+            <li>Lectura de avisos por voz.</li>
+            <li>Asistente IA hablado.</li>
+            <li>Recordatorios diarios.</li>
+          </ul>
+          <div class="perm-card__actions">
+            <button type="button" class="perm-card__allow" data-allow="tts">Permitir</button>
+            <button type="button" class="perm-card__info" data-info="tts" aria-label="Más información sobre voz">i</button>
+          </div>
+        </div>
+      </article>
+
+      <!-- Tarjeta 3: Segundo Plano y Red -->
+      <article class="perm-card" data-step="2" style="--card-bg: #233a8e;">
+        <div class="perm-card__art" aria-hidden="true">
+          <svg viewBox="0 0 260 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="174" cy="124" r="62" fill="#132563" opacity="0.65" />
+            <path d="M148 138a24 24 0 0 1 4-47 30 30 0 0 1 56 12 20 20 0 1 1 2 35h-62Z" fill="#DBEAFE" opacity="0.38" />
+            <path d="M164 166l14-14 14 14M178 152v34" stroke="#93C5FD" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity="0.55" />
+          </svg>
+        </div>
+
+        <div class="perm-card__body">
+          <h2 class="perm-card__title">Segundo Plano<br />y Caché Offline</h2>
+          <ul class="perm-card__list">
+            <li>Sincronizar ERP y Moodle.</li>
+            <li>Modo sin conexión.</li>
+            <li>WebView de aula seguro.</li>
+          </ul>
+          <div class="perm-card__actions">
+            <button type="button" class="perm-card__allow" data-allow="background">Permitir</button>
+            <button type="button" class="perm-card__info" data-info="background" aria-label="Más información sobre segundo plano">i</button>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <div class="perm-stepper" aria-label="Progreso de permisos">
+      <span class="perm-stepper__track"></span>
+      <button type="button" class="perm-stepper__dot is-active" data-dot="0" aria-label="Paso 1"></button>
+      <button type="button" class="perm-stepper__dot" data-dot="1" aria-label="Paso 2"></button>
+      <button type="button" class="perm-stepper__dot" data-dot="2" aria-label="Paso 3"></button>
+    </div>
+  </section>
+
+  <div id="uax-perm-info-sheet" class="uax-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="uax-perm-info-title">
+    <div class="uax-sheet uax-sheet--light">
+      <div class="perm-info__head">
+        <h3 id="uax-perm-info-title">¿Por qué pedimos este permiso?</h3>
+        <button type="button" id="uax-perm-info-close" aria-label="Cerrar">✕</button>
+      </div>
+      <p id="uax-perm-info-text" class="perm-info__body"></p>
+      <button type="button" id="uax-perm-info-ok" class="perm-info__ok">Entendido</button>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { requestNotificationPermission } from '../lib/notificaciones';
+  import { getNetworkStatus } from '../lib/cache';
+  import { saveUaxState } from '../lib/storage';
+  import { routePath } from '../lib/routes';
+
+  const INFO_COPY: Record<string, string> = {
+    notifications:
+      'Usamos notificaciones locales para avisarte 15 minutos antes de tus clases, entregas urgentes de Moodle y exámenes parciales.',
+    tts:
+      'El permiso de audio y síntesis de voz (TTS) permite que UAX lea en voz alta tus avisos y respuestas del asistente.',
+    background:
+      'Mantiene en caché local tu horario, cursos y apuntes para consultarlos incluso cuando no tengas señal en el campus.',
+  };
+
+  let activeStep = 0;
+  let maxUnlockedStep = 0;
+  const cards = Array.from(document.querySelectorAll<HTMLElement>('.perm-card'));
+  const dots = Array.from(document.querySelectorAll<HTMLElement>('.perm-stepper__dot'));
+
+  function renderStep(step: number) {
+    activeStep = Math.max(0, Math.min(cards.length - 1, step));
+    cards.forEach((card, idx) => {
+      card.classList.toggle('is-active', idx === activeStep);
+      card.classList.toggle('is-past', idx < activeStep);
+    });
+    dots.forEach((dot, idx) => {
+      dot.classList.toggle('is-active', idx === activeStep);
+    });
+  }
+
+  dots.forEach((dot) => {
+    dot.addEventListener('click', () => {
+      const idx = Number(dot.dataset.dot ?? 0);
+      if (idx <= maxUnlockedStep) {
+        renderStep(idx);
+      } else {
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', { detail: 'Concede primero el permiso actual para avanzar' })
+        );
+      }
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-allow]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const kind = btn.dataset.allow;
+      btn.disabled = true;
+
+      if (kind === 'notifications') {
+        btn.textContent = 'Solicitando...';
+        const granted = await requestNotificationPermission();
+        if (!granted) {
+          btn.disabled = false;
+          btn.textContent = 'Permitir';
+          window.dispatchEvent(
+            new CustomEvent('uax:toast', { detail: 'Debes permitir las notificaciones para continuar' })
+          );
+          return;
+        }
+      } else if (kind === 'background') {
+        await getNetworkStatus();
+      }
+
+      btn.textContent = 'Concedido ✓';
+      maxUnlockedStep = Math.max(maxUnlockedStep, activeStep + 1);
+
+      if (activeStep < cards.length - 1) {
+        window.setTimeout(() => {
+          btn.disabled = false;
+          renderStep(activeStep + 1);
+        }, 260);
+      } else {
+        await saveUaxState({ permissionsGranted: true });
+        window.setTimeout(() => {
+          window.location.href = routePath('/login');
+        }, 260);
+      }
+    });
+  });
+
+  const infoSheet = document.getElementById('uax-perm-info-sheet');
+  const infoText = document.getElementById('uax-perm-info-text');
+  const closeInfo = () => infoSheet?.classList.remove('is-open');
+
+  document.querySelectorAll<HTMLButtonElement>('[data-info]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const kind = btn.dataset.info ?? 'notifications';
+      if (infoText) infoText.textContent = INFO_COPY[kind] ?? INFO_COPY.notifications;
+      infoSheet?.classList.add('is-open');
+    });
+  });
+
+  document.getElementById('uax-perm-info-close')?.addEventListener('click', closeInfo);
+  document.getElementById('uax-perm-info-ok')?.addEventListener('click', closeInfo);
+  infoSheet?.addEventListener('click', (e) => {
+    if (e.target === infoSheet) closeInfo();
+  });
+</script>
+
+<style>
+  .perm-page {
+    flex: 1;
+    min-height: 100dvh;
+    background-color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    padding: calc(20px + var(--safe-top)) 0 calc(28px + var(--safe-bottom));
+    overflow-x: hidden;
+  }
+
+  .perm-top {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 18px;
+  }
+
+  .perm-heading-wrap {
+    display: flex;
+    align-items: stretch;
+    gap: 16px;
+    padding: 0 28px;
+    margin-bottom: 26px;
+  }
+
+  .perm-heading__bar {
+    width: 11px;
+    border-radius: 2px;
+    background-color: #0e276b;
+    flex-shrink: 0;
+  }
+
+  .perm-heading__title {
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    color: #0e276b;
+  }
+
+  .perm-deck {
+    position: relative;
+    flex: 1;
+    min-height: 410px;
+    max-height: 445px;
+    margin-bottom: 24px;
+  }
+
+  .perm-stack {
+    position: absolute;
+    top: 22px;
+    bottom: 22px;
+    border-radius: 34px;
+    display: flex;
+    align-items: center;
+    padding-left: 11px;
+  }
+
+  .perm-stack--back {
+    left: 16px;
+    right: 40px;
+    background-color: #7c8cb1;
+    z-index: 1;
+  }
+
+  .perm-stack--mid {
+    left: 44px;
+    right: 20px;
+    top: 12px;
+    bottom: 12px;
+    background-color: #41568e;
+    z-index: 2;
+  }
+
+  .perm-stack__grip {
+    width: 4px;
+    height: 104px;
+    border-radius: 999px;
+    background-color: #ffffff;
+    opacity: 0.92;
+  }
+
+  .perm-card {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 78px;
+    right: -12px;
+    z-index: 3;
+    border-radius: 30px 0 0 30px;
+    background-color: var(--card-bg, #306e7b);
+    color: #ffffff;
+    overflow: hidden;
+    box-shadow: -8px 16px 34px rgba(14, 39, 107, 0.24);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(36px) scale(0.97);
+    transition: opacity 0.34s var(--ease-smooth), transform 0.34s var(--ease-smooth);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 28px 34px 28px 26px;
+  }
+
+  .perm-card.is-active {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(0) scale(1);
+  }
+
+  .perm-card.is-past {
+    opacity: 0;
+    transform: translateX(-30px) scale(0.96);
+  }
+
+  .perm-card__art {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+
+  .perm-card__art svg {
+    width: 92%;
+    height: 92%;
+    object-fit: cover;
+    opacity: 0.9;
+  }
+
+  .perm-card__body {
+    position: relative;
+    z-index: 2;
+  }
+
+  .perm-card__title {
+    font-size: 1.75rem;
+    font-weight: 800;
+    line-height: 1.1;
+    margin-bottom: 18px;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+  }
+
+  .perm-card__list {
+    list-style: disc;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 0.96rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.95);
+    margin-bottom: 36px;
+  }
+
+  .perm-card__actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .perm-card__allow {
+    flex: 1;
+    max-width: 175px;
+    height: 46px;
+    border-radius: 9999px;
+    background-color: #ffffff;
+    color: #0b0f19;
+    font-size: 0.98rem;
+    font-weight: 700;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.2);
+    transition: transform 0.16s ease;
+  }
+
+  .perm-card__allow:active {
+    transform: scale(0.95);
+  }
+
+  .perm-card__info {
+    width: 46px;
+    height: 46px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.28);
+    backdrop-filter: blur(4px);
+    color: #ffffff;
+    font-family: Georgia, serif;
+    font-style: italic;
+    font-size: 1.25rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .perm-stepper {
+    position: relative;
+    width: 196px;
+    height: 22px;
+    margin: auto auto 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .perm-stepper__track {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    height: 6px;
+    border-radius: 999px;
+    background-color: #b7c8ff;
+  }
+
+  .perm-stepper__dot {
+    position: relative;
+    z-index: 2;
+    width: 22px;
+    height: 22px;
+    border-radius: 9999px;
+    background-color: #b7c8ff;
+    transition: background-color 0.25s ease, transform 0.25s ease;
+  }
+
+  .perm-stepper__dot.is-active {
+    background-color: #4059ff;
+    transform: scale(1.06);
+  }
+
+  .perm-info__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .perm-info__head h3 {
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .perm-info__head button {
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #0e276b;
+  }
+
+  .perm-info__body {
+    font-size: 0.9rem;
+    color: #475569;
+    line-height: 1.5;
+    margin-bottom: 16px;
+  }
+
+  .perm-info__ok {
+    width: 100%;
+    padding: 12px;
+    border-radius: 14px;
+    background: #0e276b;
+    color: #ffffff;
+    font-weight: 600;
+  }
+</style>

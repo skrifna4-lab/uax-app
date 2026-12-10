@@ -1,0 +1,1582 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AppHeader from '../components/AppHeader.astro';
+import ModuleBanner from '../components/ModuleBanner.astro';
+import { APP_VERSION } from '../lib/updater';
+import { routePath } from '../lib/routes';
+---
+
+<BaseLayout title="Configuración" theme="dark" showBottomNav={true}>
+  <AppHeader />
+  <ModuleBanner title="Perfil y Módulos" subtitle="Accesos rápidos, cuentas y configuración personal" badge="Cuenta UAX" />
+
+  <!-- Sección destacada: Autoactualización -->
+  <section class="cfg-update-card" aria-label="Actualizar aplicación">
+    <div class="cfg-update-card__info">
+      <div class="cfg-update-card__title-row">
+        <strong>Actualizar aplicación</strong>
+        <span class="cfg-version-pill" id="uax-cfg-version">v{APP_VERSION}</span>
+      </div>
+      <p id="uax-cfg-upd-sub">Autoactualizador conectado a uax.skrifna.uk</p>
+    </div>
+    <div class="cfg-update-card__actions">
+      <button type="button" id="uax-cfg-quick-update" class="cfg-upd-btn">Buscar ahora</button>
+      <a href={routePath('/actualizar')} class="cfg-upd-link">Abrir sección ›</a>
+    </div>
+  </section>
+
+  <!-- Sección destacada: Servidor Backend UAX -->
+  <section class="cfg-moodle-card" aria-label="Servidor Backend UAX">
+    <div class="cfg-moodle-card__head">
+      <div>
+        <strong>Servidor Backend UAX</strong>
+        <p id="uax-cfg-api-sub">Verificando conexión con backend...</p>
+      </div>
+      <span class="cfg-moodle-pill" id="uax-cfg-api-pill">Probando...</span>
+    </div>
+
+    <div class="cfg-moodle-cookie-row">
+      <input
+        id="uax-cfg-api-url"
+        type="url"
+        value="https://uax.skrifna.uk"
+        placeholder="https://uax.skrifna.uk"
+      />
+      <button type="button" id="uax-cfg-api-save">Guardar</button>
+    </div>
+
+    <p class="cfg-moodle-meta" id="uax-cfg-api-auth">Cuenta: comprobando sesión...</p>
+
+    <div class="cfg-moodle-actions">
+      <button type="button" id="uax-cfg-api-sync" class="cfg-moodle-btn">Sincronizar ahora</button>
+      <button type="button" id="uax-cfg-api-ping" class="cfg-moodle-btn">Ping de Vida Aula</button>
+      <button type="button" id="uax-cfg-api-logout" class="cfg-moodle-btn cfg-moodle-btn--danger">
+        Cerrar sesión
+      </button>
+    </div>
+  </section>
+
+  <!-- Conexión MCP Personal (Asistente IA Externo) -->
+  <section class="cfg-moodle-card" aria-label="Conexión MCP Personal">
+    <div class="cfg-moodle-card__head">
+      <div>
+        <strong>Conexión MCP Personal (IA)</strong>
+        <p id="uax-cfg-mcp-sub">Conecta Claude, Antigravity o Cursor a tus cursos, perfil, tareas y entregas</p>
+      </div>
+      <span class="cfg-moodle-pill" id="uax-cfg-mcp-pill">Sin crear</span>
+    </div>
+
+    <div id="uax-cfg-mcp-empty" class="cfg-moodle-empty">
+      <button type="button" id="uax-cfg-mcp-create" class="cfg-upd-btn cfg-moodle-connect">
+        Crear conexión MCP
+      </button>
+    </div>
+
+    <div id="uax-cfg-mcp-details" class="cfg-moodle-details" hidden>
+      <label class="cfg-moodle-label" for="uax-cfg-mcp-url">Endpoint MCP (/mcp/&lt;usuario&gt;/&lt;token_mcp&gt;)</label>
+      <div class="cfg-moodle-cookie-row">
+        <input
+          id="uax-cfg-mcp-url"
+          type="password"
+          readonly
+          value=""
+          placeholder="Sin conexión activa"
+        />
+        <button type="button" id="uax-cfg-mcp-toggle">Mostrar</button>
+        <button type="button" id="uax-cfg-mcp-copy">Copiar URL</button>
+      </div>
+
+      <p class="cfg-moodle-meta" id="uax-cfg-mcp-meta">9 herramientas activas · Listo para usar</p>
+
+      <details class="cfg-moodle-trace">
+        <summary>Configuración JSON para clientes MCP</summary>
+        <button type="button" id="uax-cfg-mcp-copy-json" class="cfg-cookie-all-btn">
+          Copiar configuración JSON
+        </button>
+        <pre id="uax-cfg-mcp-json" class="cfg-mcp-pre"></pre>
+      </details>
+
+      <div class="cfg-moodle-actions">
+        <button type="button" id="uax-cfg-mcp-rotate" class="cfg-moodle-btn">Regenerar token</button>
+        <button type="button" id="uax-cfg-mcp-revoke" class="cfg-moodle-btn cfg-moodle-btn--danger">
+          Revocar
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Alertas Push FCM con Voz Automática -->
+  <section class="cfg-moodle-card" aria-label="Alertas Push FCM con Voz">
+    <div class="cfg-moodle-card__head">
+      <div>
+        <strong>Alertas Push con Voz (FCM)</strong>
+        <p id="uax-cfg-push-sub">Avisos automáticos cuando se habilitan o vencen tus tareas</p>
+      </div>
+      <span class="cfg-moodle-pill" id="uax-cfg-push-pill">Comprobando...</span>
+    </div>
+
+    <p class="cfg-moodle-meta" id="uax-cfg-push-meta">
+      Dispositivos activos: — · Historial reciente: —
+    </p>
+
+    <div class="cfg-moodle-actions">
+      <button type="button" id="uax-cfg-push-register" class="cfg-moodle-btn">Registrar este dispositivo</button>
+      <button type="button" id="uax-cfg-push-test" class="cfg-moodle-btn">Probar aviso con voz</button>
+    </div>
+  </section>
+
+  <!-- Sesión Moodle UAC capturada (solo visualización y almacenamiento, sin scraping) -->
+  <section class="cfg-moodle-card" aria-label="Sesión Aula Virtual Moodle UAC">
+    <div class="cfg-moodle-card__head">
+      <div>
+        <strong>Aula Virtual (Moodle UAC)</strong>
+        <p id="uax-cfg-moodle-user">Sin sesión vinculada todavía</p>
+      </div>
+      <span class="cfg-moodle-pill" id="uax-cfg-moodle-pill">Sin vincular</span>
+    </div>
+
+    <div id="uax-cfg-moodle-details" class="cfg-moodle-details" hidden>
+      <label class="cfg-moodle-label" for="uax-cfg-cookie-input">Cookie MoodleSessionAVPregrado</label>
+      <div class="cfg-moodle-cookie-row">
+        <input
+          id="uax-cfg-cookie-input"
+          type="password"
+          readonly
+          value=""
+          placeholder="Sin valor visible"
+        />
+        <button type="button" id="uax-cfg-cookie-toggle">Mostrar</button>
+        <button type="button" id="uax-cfg-cookie-copy">Copiar</button>
+      </div>
+
+      <p class="cfg-moodle-meta" id="uax-cfg-moodle-meta"></p>
+
+      <details class="cfg-moodle-trace">
+        <summary>Todas las cookies guardadas (<span id="uax-cfg-moodle-cookies-count">0</span>)</summary>
+        <button type="button" id="uax-cfg-moodle-copy-all" class="cfg-cookie-all-btn">
+          Copiar header Cookie completo
+        </button>
+        <ul id="uax-cfg-moodle-cookies-list" class="cfg-cookie-list"></ul>
+      </details>
+
+      <details class="cfg-moodle-trace">
+        <summary>Ver redirecciones supervisadas (<span id="uax-cfg-trace-count">0</span>)</summary>
+        <ul id="uax-cfg-trace-list"></ul>
+      </details>
+
+      <div class="cfg-moodle-actions">
+        <a href={routePath('/login')} class="cfg-moodle-btn">Re-vincular Moodle</a>
+        <button type="button" id="uax-cfg-cookie-clear" class="cfg-moodle-btn cfg-moodle-btn--danger">Borrar cookie</button>
+      </div>
+    </div>
+
+    <div id="uax-cfg-moodle-empty" class="cfg-moodle-empty">
+      <a href={routePath('/login')} class="cfg-upd-btn cfg-moodle-connect">Conectar Moodle UAC ahora</a>
+    </div>
+  </section>
+
+  <!-- Sesión ERP UAC capturada (solo visualización y almacenamiento) -->
+  <section class="cfg-moodle-card" aria-label="Sesión ERP University Erp UAC">
+    <div class="cfg-moodle-card__head">
+      <div>
+        <strong>ERP University (Erp UAC)</strong>
+        <p id="uax-cfg-erp-user">Sin sesión vinculada todavía</p>
+      </div>
+      <span class="cfg-moodle-pill" id="uax-cfg-erp-pill">Sin vincular</span>
+    </div>
+
+    <div id="uax-cfg-erp-details" class="cfg-moodle-details" hidden>
+      <label class="cfg-moodle-label" for="uax-cfg-erp-cookie-input">Cookie de sesión (PHPSESSID / ERP)</label>
+      <div class="cfg-moodle-cookie-row">
+        <input
+          id="uax-cfg-erp-cookie-input"
+          type="password"
+          readonly
+          value=""
+          placeholder="Sin valor visible"
+        />
+        <button type="button" id="uax-cfg-erp-cookie-toggle">Mostrar</button>
+        <button type="button" id="uax-cfg-erp-cookie-copy">Copiar</button>
+      </div>
+
+      <p class="cfg-moodle-meta" id="uax-cfg-erp-meta"></p>
+
+      <details class="cfg-moodle-trace">
+        <summary>Todas las cookies guardadas (<span id="uax-cfg-erp-cookies-count">0</span>)</summary>
+        <button type="button" id="uax-cfg-erp-copy-all" class="cfg-cookie-all-btn">
+          Copiar header Cookie completo
+        </button>
+        <ul id="uax-cfg-erp-cookies-list" class="cfg-cookie-list"></ul>
+      </details>
+
+      <details class="cfg-moodle-trace">
+        <summary>Ver redirecciones supervisadas (<span id="uax-cfg-erp-trace-count">0</span>)</summary>
+        <ul id="uax-cfg-erp-trace-list"></ul>
+      </details>
+
+      <div class="cfg-moodle-actions">
+        <a href={routePath('/login')} class="cfg-moodle-btn">Re-vincular ERP</a>
+        <button type="button" id="uax-cfg-erp-cookie-clear" class="cfg-moodle-btn cfg-moodle-btn--danger">Borrar cookie</button>
+      </div>
+    </div>
+
+    <div id="uax-cfg-erp-empty" class="cfg-moodle-empty">
+      <a href={routePath('/login')} class="cfg-upd-btn cfg-moodle-connect">Conectar Erp UAC ahora</a>
+    </div>
+  </section>
+
+  <!-- Base de datos local IndexedDB (UAX_CacheDB) -->
+  <section class="cfg-moodle-card" aria-label="Base de datos local IndexedDB">
+    <div class="cfg-moodle-card__head">
+      <div>
+        <strong>Base de datos local (IndexedDB)</strong>
+        <p id="uax-cfg-db-sub">Calculando cuota de almacenamiento...</p>
+      </div>
+      <span class="cfg-moodle-pill" id="uax-cfg-db-pill">Iniciando...</span>
+    </div>
+
+    <div class="cfg-db-bar" aria-hidden="true">
+      <div class="cfg-db-bar__fill" id="uax-cfg-db-bar" style="width: 0%"></div>
+    </div>
+
+    <div class="cfg-db-metrics">
+      <div class="cfg-db-metric">
+        <span>Cookies</span>
+        <strong id="uax-cfg-db-cookies">0</strong>
+      </div>
+      <div class="cfg-db-metric">
+        <span>Caché JSON</span>
+        <strong id="uax-cfg-db-kv">0</strong>
+      </div>
+      <div class="cfg-db-metric">
+        <span>Archivos/Audio</span>
+        <strong id="uax-cfg-db-blobs">0</strong>
+      </div>
+      <div class="cfg-db-metric">
+        <span>Apuntes</span>
+        <strong id="uax-cfg-db-notes">0</strong>
+      </div>
+    </div>
+
+    <div class="cfg-moodle-actions">
+      <button type="button" id="uax-cfg-db-refresh" class="cfg-moodle-btn">Actualizar diagnóstico</button>
+      <button type="button" id="uax-cfg-db-clear" class="cfg-moodle-btn cfg-moodle-btn--danger">
+        Limpiar caché temporal
+      </button>
+    </div>
+  </section>
+
+  <!-- Voz de bienvenida en caché offline -->
+  <section class="cfg-moodle-card" aria-label="Voz de bienvenida en caché">
+    <div class="cfg-moodle-card__head">
+      <div>
+        <strong>Voz de bienvenida IA (Caché offline)</strong>
+        <p id="uax-cfg-voice-meta">Comprobando audio guardado...</p>
+      </div>
+      <span class="cfg-moodle-pill" id="uax-cfg-voice-pill">Sin caché</span>
+    </div>
+    <div class="cfg-moodle-actions">
+      <button type="button" id="uax-cfg-voice-play" class="cfg-upd-btn">Reproducir audio</button>
+      <button type="button" id="uax-cfg-voice-pack" class="cfg-moodle-btn">Descargar pack Opus</button>
+      <a href={routePath('/perfil')} class="cfg-upd-link">Cambiar voz ›</a>
+    </div>
+  </section>
+
+  <div class="cfg-grid">
+    <a href={routePath('/notas')} class="cfg-tile">
+      <strong>Notas</strong>
+      <span>Boleta y promedios</span>
+    </a>
+    <a href={routePath('/asistencia')} class="cfg-tile">
+      <strong>Asistencia</strong>
+      <span>Control por curso</span>
+    </a>
+    <a href={routePath('/encuestas')} class="cfg-tile">
+      <strong>Encuestas</strong>
+      <span>Evaluación docente</span>
+    </a>
+    <a href={routePath('/portafolio')} class="cfg-tile">
+      <strong>Portafolio</strong>
+      <span>Apuntes sin conexión</span>
+    </a>
+  </div>
+
+  <div class="cfg-actions">
+    <a href={routePath('/actualizar')} class="cfg-row cfg-row--highlight">
+      <span>Actualizar aplicación e historial OTA</span>
+      <span>›</span>
+    </a>
+    <a href={routePath('/perfil')} class="cfg-row">
+      <span>Editar nombre, voz y avatar</span>
+      <span>›</span>
+    </a>
+    <a href={routePath('/login')} class="cfg-row">
+      <span>Conexiones ERP UAC / Moodle UAC</span>
+      <span>›</span>
+    </a>
+    <a href={routePath('/permisos')} class="cfg-row">
+      <span>Revisar permisos de la app</span>
+      <span>›</span>
+    </a>
+    <button type="button" id="uax-replay-onboarding" class="cfg-row cfg-row--danger">
+      <span>Reiniciar flujo inicial (Carga → Bienvenida)</span>
+      <span>↺</span>
+    </button>
+  </div>
+</BaseLayout>
+
+<script>
+  import { loadUaxState, resetUaxState, saveUaxState } from '../lib/storage';
+  import { checkForUpdate, getInstalledVersion } from '../lib/updater';
+  import { routePath } from '../lib/routes';
+  import {
+    clearErpSession,
+    clearMoodleSession,
+    loadErpSession,
+    loadMoodleSession,
+  } from '../lib/auth/session-store';
+  import type { CapturedCookie } from '../lib/auth/cookie-collector';
+  import { clearNonSessionCache, getUaxDbStats, initUaxDb, wipeAllUaxDatabases } from '../lib/db/uax-db';
+  import {
+    getVoicePackManifest,
+    getWelcomeAudioMeta,
+    playCachedWelcomeVoice,
+    syncVoicePackOffline,
+  } from '../lib/tts';
+  import { Capacitor } from '@capacitor/core';
+  import { Directory, Filesystem } from '@capacitor/filesystem';
+  import { Preferences } from '@capacitor/preferences';
+  import {
+    authMe,
+    checkBackendHealth,
+    clearAuthToken,
+    createMcpConnection,
+    getApiBaseUrl,
+    getMcpConnection,
+    getPushStatus,
+    isAuthenticated,
+    pingAulaSession,
+    revokeMcpConnection,
+    sendTestPushNotification,
+    setApiBaseUrl,
+  } from '../lib/api';
+  import { initPushNotifications } from '../lib/notificaciones';
+
+  let latestMoodleCookieHeader = '';
+  let latestErpCookieHeader = '';
+
+  function renderCookieList(listEl: HTMLElement | null, cookies: CapturedCookie[]) {
+    if (!listEl) return;
+    listEl.innerHTML = '';
+
+    if (cookies.length === 0) {
+      const emptyLi = document.createElement('li');
+      emptyLi.textContent = 'Sin cookies individuales registradas aún.';
+      listEl.appendChild(emptyLi);
+      return;
+    }
+
+    for (const cookie of cookies) {
+      const li = document.createElement('li');
+      li.className = 'cfg-cookie-item';
+
+      const head = document.createElement('div');
+      head.className = 'cfg-cookie-item__head';
+
+      const nameEl = document.createElement('strong');
+      nameEl.textContent = cookie.name;
+
+      const badge = document.createElement('span');
+      badge.className = 'cfg-cookie-item__badge';
+      badge.textContent = `${cookie.source === 'native' ? 'nativa' : 'dom'} · ${cookie.domain}`;
+
+      head.appendChild(nameEl);
+      head.appendChild(badge);
+
+      const row = document.createElement('div');
+      row.className = 'cfg-cookie-item__row';
+
+      const valEl = document.createElement('code');
+      valEl.className = 'cfg-cookie-item__val';
+      const masked = cookie.value ? '••••••••••••' : '(vacía)';
+      valEl.textContent = masked;
+
+      let visible = false;
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.textContent = 'Ver';
+      toggleBtn.addEventListener('click', () => {
+        visible = !visible;
+        valEl.textContent = visible ? cookie.value || '(vacía)' : masked;
+        toggleBtn.textContent = visible ? 'Ocultar' : 'Ver';
+      });
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.textContent = 'Copiar';
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(`${cookie.name}=${cookie.value}`);
+          window.dispatchEvent(
+            new CustomEvent('uax:toast', { detail: `Cookie ${cookie.name} copiada ✓` })
+          );
+        } catch {
+          // Ignorar
+        }
+      });
+
+      row.appendChild(valEl);
+      row.appendChild(toggleBtn);
+      row.appendChild(copyBtn);
+
+      li.appendChild(head);
+      li.appendChild(row);
+      listEl.appendChild(li);
+    }
+  }
+
+  function formatMb(bytes: number): string {
+    if (!bytes || bytes <= 0) return '0.00 MB';
+    const mb = bytes / (1024 * 1024);
+    return mb >= 100
+      ? `${Math.round(mb).toLocaleString('es-PE')} MB`
+      : `${mb.toFixed(2)} MB`;
+  }
+
+  async function renderDbStats() {
+    const subElDb = document.getElementById('uax-cfg-db-sub');
+    const pillElDb = document.getElementById('uax-cfg-db-pill');
+    const barElDb = document.getElementById('uax-cfg-db-bar');
+    const cookiesCountEl = document.getElementById('uax-cfg-db-cookies');
+    const kvCountEl = document.getElementById('uax-cfg-db-kv');
+    const blobsCountEl = document.getElementById('uax-cfg-db-blobs');
+    const notesCountEl = document.getElementById('uax-cfg-db-notes');
+
+    await initUaxDb();
+    const stats = await getUaxDbStats();
+
+    if (!stats.supported) {
+      if (subElDb) subElDb.textContent = 'IndexedDB no está disponible en este navegador';
+      if (pillElDb) {
+        pillElDb.textContent = 'No disponible';
+        pillElDb.className = 'cfg-moodle-pill';
+      }
+      return;
+    }
+
+    const usedText = formatMb(stats.usageBytes || stats.storedBytes);
+    const quotaText = stats.quotaBytes > 0 ? formatMb(stats.quotaBytes) : 'Dinámica';
+    const persistText = stats.persistent ? 'Almacenamiento persistente' : 'Modo estándar';
+
+    if (subElDb) {
+      subElDb.textContent = `${stats.dbName} · ${usedText} usados de ${quotaText} · ${persistText}`;
+    }
+    if (pillElDb) {
+      pillElDb.textContent = 'IndexedDB activo ✓';
+      pillElDb.className = 'cfg-moodle-pill is-ok';
+    }
+    if (barElDb) {
+      const pct = stats.usagePercent > 0 ? Math.max(2, stats.usagePercent) : stats.counts.total > 0 ? 2 : 0;
+      barElDb.style.width = `${Math.min(100, pct)}%`;
+    }
+    if (cookiesCountEl) cookiesCountEl.textContent = String(stats.counts.cookies);
+    if (kvCountEl) kvCountEl.textContent = String(stats.counts.kv_cache);
+    if (blobsCountEl) blobsCountEl.textContent = String(stats.counts.blobs);
+    if (notesCountEl) notesCountEl.textContent = String(stats.counts.notes);
+  }
+
+  const verEl = document.getElementById('uax-cfg-version');
+  const subEl = document.getElementById('uax-cfg-upd-sub');
+  const quickBtn = document.getElementById('uax-cfg-quick-update') as HTMLButtonElement | null;
+
+  getInstalledVersion().then((v) => {
+    if (verEl) verEl.textContent = `v${v.versionName}`;
+  });
+
+  async function renderMoodleSession() {
+    const session = await loadMoodleSession();
+    const userEl = document.getElementById('uax-cfg-moodle-user');
+    const pillEl = document.getElementById('uax-cfg-moodle-pill');
+    const detailsEl = document.getElementById('uax-cfg-moodle-details');
+    const emptyEl = document.getElementById('uax-cfg-moodle-empty');
+    const cookieInput = document.getElementById('uax-cfg-cookie-input') as HTMLInputElement | null;
+    const metaEl = document.getElementById('uax-cfg-moodle-meta');
+    const traceCountEl = document.getElementById('uax-cfg-trace-count');
+    const traceListEl = document.getElementById('uax-cfg-trace-list');
+    const cookiesCountEl = document.getElementById('uax-cfg-moodle-cookies-count');
+    const cookiesListEl = document.getElementById('uax-cfg-moodle-cookies-list');
+
+    if (!session) {
+      latestMoodleCookieHeader = '';
+      if (userEl) userEl.textContent = 'Sin sesión vinculada todavía';
+      if (pillEl) {
+        pillEl.textContent = 'Sin vincular';
+        pillEl.className = 'cfg-moodle-pill';
+      }
+      if (detailsEl) detailsEl.hidden = true;
+      if (emptyEl) emptyEl.hidden = false;
+      return;
+    }
+
+    if (emptyEl) emptyEl.hidden = true;
+    if (detailsEl) detailsEl.hidden = false;
+
+    const allCookies = Array.isArray(session.cookies) ? session.cookies : [];
+    const totalCookies = session.cookieCount ?? allCookies.length;
+    latestMoodleCookieHeader =
+      session.cookieHeader ||
+      (session.MoodleSessionAVPregrado ? `MoodleSessionAVPregrado=${session.MoodleSessionAVPregrado}` : '');
+
+    if (userEl) {
+      const uid = session.userId ? ` · ID ${session.userId}` : '';
+      userEl.textContent = `${session.nombre || 'Estudiante UAC'}${uid}`;
+    }
+    if (pillEl) {
+      pillEl.textContent =
+        totalCookies > 0
+          ? `${totalCookies} ${totalCookies === 1 ? 'cookie' : 'cookies'} ✓`
+          : 'Sesión guardada ✓';
+      pillEl.className = 'cfg-moodle-pill is-ok';
+    }
+    if (cookiesCountEl) cookiesCountEl.textContent = String(totalCookies);
+    renderCookieList(cookiesListEl, allCookies);
+    if (cookieInput) {
+      cookieInput.value = session.MoodleSessionAVPregrado || '(HttpOnly / no expuesta al WebView)';
+    }
+    if (metaEl) {
+      const fecha = new Date(session.guardadoEn).toLocaleString('es-PE');
+      metaEl.textContent = `Dominio: ${session.dominio} · Guardada: ${fecha} · Última ruta: ${session.lastUrl}`;
+    }
+    const trace = Array.isArray(session.redirectTrace) ? session.redirectTrace : [];
+    if (traceCountEl) traceCountEl.textContent = String(trace.length);
+    if (traceListEl) {
+      traceListEl.innerHTML = trace
+        .map(
+          (t) =>
+            `<li><strong>[${t.time}] ${t.location.replace(/</g, '&lt;')}</strong><br /><span>${t.url.replace(/</g, '&lt;')}</span></li>`
+        )
+        .join('');
+    }
+  }
+
+  const toggleBtn = document.getElementById('uax-cfg-cookie-toggle');
+  const cookieField = document.getElementById('uax-cfg-cookie-input') as HTMLInputElement | null;
+  toggleBtn?.addEventListener('click', () => {
+    if (!cookieField) return;
+    const isHidden = cookieField.type === 'password';
+    cookieField.type = isHidden ? 'text' : 'password';
+    toggleBtn.textContent = isHidden ? 'Ocultar' : 'Mostrar';
+  });
+
+  document.getElementById('uax-cfg-cookie-copy')?.addEventListener('click', async () => {
+    if (!cookieField?.value) return;
+    try {
+      await navigator.clipboard.writeText(cookieField.value);
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Cookie MoodleSessionAVPregrado copiada ✓' }));
+    } catch {
+      // Ignorar
+    }
+  });
+
+  document.getElementById('uax-cfg-moodle-copy-all')?.addEventListener('click', async () => {
+    if (!latestMoodleCookieHeader) {
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'No hay header Cookie guardado aún' }));
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(latestMoodleCookieHeader);
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Todas las cookies de Moodle copiadas ✓' }));
+    } catch {
+      // Ignorar
+    }
+  });
+
+  document.getElementById('uax-cfg-cookie-clear')?.addEventListener('click', async () => {
+    await clearMoodleSession();
+    const prev = await loadUaxState();
+    await saveUaxState({ connections: { ...prev.connections, moodle: false } });
+    await renderMoodleSession();
+    await renderDbStats();
+    window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Sesión Moodle borrada' }));
+  });
+
+  async function renderErpSession() {
+    const session = await loadErpSession();
+    const userEl = document.getElementById('uax-cfg-erp-user');
+    const pillEl = document.getElementById('uax-cfg-erp-pill');
+    const detailsEl = document.getElementById('uax-cfg-erp-details');
+    const emptyEl = document.getElementById('uax-cfg-erp-empty');
+    const cookieInput = document.getElementById('uax-cfg-erp-cookie-input') as HTMLInputElement | null;
+    const metaEl = document.getElementById('uax-cfg-erp-meta');
+    const traceCountEl = document.getElementById('uax-cfg-erp-trace-count');
+    const traceListEl = document.getElementById('uax-cfg-erp-trace-list');
+    const cookiesCountEl = document.getElementById('uax-cfg-erp-cookies-count');
+    const cookiesListEl = document.getElementById('uax-cfg-erp-cookies-list');
+
+    if (!session) {
+      latestErpCookieHeader = '';
+      if (userEl) userEl.textContent = 'Sin sesión vinculada todavía';
+      if (pillEl) {
+        pillEl.textContent = 'Sin vincular';
+        pillEl.className = 'cfg-moodle-pill';
+      }
+      if (detailsEl) detailsEl.hidden = true;
+      if (emptyEl) emptyEl.hidden = false;
+      return;
+    }
+
+    if (emptyEl) emptyEl.hidden = true;
+    if (detailsEl) detailsEl.hidden = false;
+
+    const allCookies = Array.isArray(session.cookies) ? session.cookies : [];
+    const totalCookies = session.cookieCount ?? allCookies.length;
+    const cookieVal = session.PHPSESSID || session.cookieHeader || session.allCookiesSummary;
+    latestErpCookieHeader = session.cookieHeader || session.allCookiesSummary || cookieVal || '';
+
+    if (userEl) {
+      userEl.textContent = `Código: ${session.codigo}`;
+    }
+    if (pillEl) {
+      pillEl.textContent =
+        totalCookies > 0
+          ? `${totalCookies} ${totalCookies === 1 ? 'cookie' : 'cookies'} ✓`
+          : cookieVal
+            ? 'Cookie guardada ✓'
+            : 'Sesión guardada ✓';
+      pillEl.className = 'cfg-moodle-pill is-ok';
+    }
+    if (cookiesCountEl) cookiesCountEl.textContent = String(totalCookies);
+    renderCookieList(cookiesListEl, allCookies);
+    if (cookieInput) {
+      cookieInput.value = cookieVal || '(HttpOnly / no expuesta al WebView)';
+    }
+    if (metaEl) {
+      const fecha = new Date(session.guardadoEn).toLocaleString('es-PE');
+      metaEl.textContent = `Dominio: ${session.dominio} · Guardada: ${fecha} · Última ruta: ${session.lastUrl}`;
+    }
+    const trace = Array.isArray(session.redirectTrace) ? session.redirectTrace : [];
+    if (traceCountEl) traceCountEl.textContent = String(trace.length);
+    if (traceListEl) {
+      traceListEl.innerHTML = trace
+        .map(
+          (t) =>
+            `<li><strong>[${t.time}] ${t.location.replace(/</g, '&lt;')}</strong><br /><span>${t.url.replace(/</g, '&lt;')}</span></li>`
+        )
+        .join('');
+    }
+  }
+
+  const erpToggleBtn = document.getElementById('uax-cfg-erp-cookie-toggle');
+  const erpCookieField = document.getElementById('uax-cfg-erp-cookie-input') as HTMLInputElement | null;
+  erpToggleBtn?.addEventListener('click', () => {
+    if (!erpCookieField) return;
+    const isHidden = erpCookieField.type === 'password';
+    erpCookieField.type = isHidden ? 'text' : 'password';
+    erpToggleBtn.textContent = isHidden ? 'Ocultar' : 'Mostrar';
+  });
+
+  document.getElementById('uax-cfg-erp-cookie-copy')?.addEventListener('click', async () => {
+    if (!erpCookieField?.value) return;
+    try {
+      await navigator.clipboard.writeText(erpCookieField.value);
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Cookie ERP copiada ✓' }));
+    } catch {
+      // Ignorar
+    }
+  });
+
+  document.getElementById('uax-cfg-erp-copy-all')?.addEventListener('click', async () => {
+    if (!latestErpCookieHeader) {
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'No hay header Cookie de ERP guardado aún' }));
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(latestErpCookieHeader);
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Todas las cookies de Erp UAC copiadas ✓' }));
+    } catch {
+      // Ignorar
+    }
+  });
+
+  document.getElementById('uax-cfg-erp-cookie-clear')?.addEventListener('click', async () => {
+    await clearErpSession();
+    const prev = await loadUaxState();
+    await saveUaxState({ connections: { ...prev.connections, erp: false } });
+    await renderErpSession();
+    await renderDbStats();
+    window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Sesión ERP borrada' }));
+  });
+
+  document.getElementById('uax-cfg-db-refresh')?.addEventListener('click', async () => {
+    await renderDbStats();
+    window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Diagnóstico IndexedDB actualizado ✓' }));
+  });
+
+  document.getElementById('uax-cfg-db-clear')?.addEventListener('click', async () => {
+    await clearNonSessionCache();
+    await renderDbStats();
+    window.dispatchEvent(
+      new CustomEvent('uax:toast', { detail: 'Caché temporal limpiado · Cookies de Moodle y ERP conservadas ✓' })
+    );
+  });
+
+  quickBtn?.addEventListener('click', async () => {
+    quickBtn.disabled = true;
+    quickBtn.textContent = 'Buscando...';
+    const res = await checkForUpdate();
+    quickBtn.disabled = false;
+    quickBtn.textContent = 'Buscar ahora';
+
+    if (res.error || !res.remote) {
+      if (subEl) subEl.textContent = 'No se pudo conectar al servidor';
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Sin conexión al servidor de updates' }));
+      return;
+    }
+
+    if (res.hasUpdate) {
+      window.location.href = routePath('/actualizar');
+    } else {
+      if (subEl) subEl.textContent = `Al día (v${res.installed.versionName}) · Revisado ${res.checkedAt}`;
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', { detail: `UAX v${res.installed.versionName} está actualizado ✓` })
+      );
+    }
+  });
+
+  async function renderBackendCard() {
+    const subElApi = document.getElementById('uax-cfg-api-sub');
+    const pillElApi = document.getElementById('uax-cfg-api-pill');
+    const urlInput = document.getElementById('uax-cfg-api-url') as HTMLInputElement | null;
+    const authEl = document.getElementById('uax-cfg-api-auth');
+
+    const currentUrl = await getApiBaseUrl();
+    if (urlInput) urlInput.value = currentUrl;
+
+    const [health, logged] = await Promise.all([checkBackendHealth(), isAuthenticated()]);
+
+    if (pillElApi && subElApi) {
+      if (health.ok) {
+        pillElApi.textContent = `En línea · ${health.latencyMs}ms`;
+        pillElApi.className = 'cfg-moodle-pill is-ok';
+        subElApi.textContent = `${health.service || 'uax-backend'} · PostgreSQL ${health.dbOk ? 'OK' : 'err'} · Storage ${health.storageOk ? 'OK' : 'err'}`;
+      } else {
+        pillElApi.textContent = 'Sin conexión';
+        pillElApi.className = 'cfg-moodle-pill';
+        subElApi.textContent = health.error || 'No se pudo contactar con el backend';
+      }
+    }
+
+    if (authEl) {
+      if (!logged) {
+        authEl.textContent = 'Cuenta: sin token Bearer activo (usa Login o Ingresar)';
+      } else {
+        try {
+          const me = await authMe(false);
+          authEl.textContent = `Cuenta activa: ${me.user.codigo} · ERP: ${me.user.erp_estado || 'pendiente'} · Aula: ${me.user.aula_estado || 'pendiente'}`;
+        } catch {
+          authEl.textContent = 'Cuenta: token guardado (sin sincronizar perfil aún)';
+        }
+      }
+    }
+  }
+
+  document.getElementById('uax-cfg-api-save')?.addEventListener('click', async () => {
+    const urlInput = document.getElementById('uax-cfg-api-url') as HTMLInputElement | null;
+    if (!urlInput) return;
+    await setApiBaseUrl(urlInput.value);
+    await renderBackendCard();
+    await renderMcpCard();
+    window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'URL de Backend guardada y probada ✓' }));
+  });
+
+  document.getElementById('uax-cfg-api-sync')?.addEventListener('click', async () => {
+    if (!(await isAuthenticated())) {
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Inicia sesión primero en /ingresar o /login' }));
+      return;
+    }
+    try {
+      await authMe(true);
+      await syncVoicePackOffline();
+      await renderBackendCard();
+      await renderDbStats();
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Perfil, voces Opus y caché sincronizados ✓' }));
+    } catch (err) {
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: err instanceof Error ? err.message : 'Error al sincronizar con backend',
+        })
+      );
+    }
+  });
+
+  document.getElementById('uax-cfg-api-ping')?.addEventListener('click', async () => {
+    if (!(await isAuthenticated())) {
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Inicia sesión primero para hacer Ping de Vida' }));
+      return;
+    }
+    try {
+      const res = await pingAulaSession(true);
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: res.ok
+            ? `Ping de Vida Aula OK (${res.mode || 'touch'}) ✓`
+            : res.error || 'No se pudo refrescar sesión Aula',
+        })
+      );
+    } catch (err) {
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: err instanceof Error ? err.message : 'Error ejecutando Ping de Vida',
+        })
+      );
+    }
+  });
+
+  document.getElementById('uax-cfg-api-logout')?.addEventListener('click', async () => {
+    await clearAuthToken();
+    await renderBackendCard();
+    await renderMcpCard();
+    window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Sesión Backend cerrada' }));
+  });
+
+  let latestMcpUrl = '';
+  let latestMcpJson = '';
+
+  async function renderMcpCard() {
+    const subElMcp = document.getElementById('uax-cfg-mcp-sub');
+    const pillElMcp = document.getElementById('uax-cfg-mcp-pill');
+    const emptyElMcp = document.getElementById('uax-cfg-mcp-empty');
+    const detailsElMcp = document.getElementById('uax-cfg-mcp-details');
+    const urlInputMcp = document.getElementById('uax-cfg-mcp-url') as HTMLInputElement | null;
+    const metaElMcp = document.getElementById('uax-cfg-mcp-meta');
+    const jsonPre = document.getElementById('uax-cfg-mcp-json');
+
+    const applyInactive = (msg: string, pill = 'Sin crear') => {
+      latestMcpUrl = '';
+      latestMcpJson = '';
+      if (subElMcp) subElMcp.textContent = msg;
+      if (pillElMcp) {
+        pillElMcp.textContent = pill;
+        pillElMcp.className = 'cfg-moodle-pill';
+      }
+      if (emptyElMcp) emptyElMcp.hidden = false;
+      if (detailsElMcp) detailsElMcp.hidden = true;
+    };
+
+    if (!(await isAuthenticated())) {
+      applyInactive('Inicia sesión primero para generar tu enlace MCP personal', 'Requiere sesión');
+      return;
+    }
+
+    try {
+      const [res, apiBase] = await Promise.all([getMcpConnection(), getApiBaseUrl()]);
+      if (!res.active || !res.path) {
+        applyInactive('Genera tu token MCP para conectar asistentes IA a tus tareas y cursos', 'Sin crear');
+        return;
+      }
+
+      const baseClean = apiBase.replace(/\/+$/, '');
+      const fullUrl = res.url || `${baseClean}${res.path}`;
+      const configObj = {
+        mcpServers: {
+          'uax-academico': {
+            type: 'http',
+            url: fullUrl,
+          },
+        },
+      };
+      latestMcpUrl = fullUrl;
+      latestMcpJson = JSON.stringify(configObj, null, 2);
+
+      if (emptyElMcp) emptyElMcp.hidden = true;
+      if (detailsElMcp) detailsElMcp.hidden = false;
+      if (urlInputMcp) urlInputMcp.value = fullUrl;
+      if (jsonPre) jsonPre.textContent = latestMcpJson;
+      if (subElMcp) subElMcp.textContent = `Usuario ${res.codigo || ''} · Endpoint privado activo`;
+      if (pillElMcp) {
+        pillElMcp.textContent = 'Activo ✓';
+        pillElMcp.className = 'cfg-moodle-pill is-ok';
+      }
+      if (metaElMcp) {
+        const lastUsed = res.last_used_at
+          ? new Date(res.last_used_at).toLocaleString('es-PE', { hour12: true })
+          : 'Sin uso aún';
+        metaElMcp.textContent = `${res.tools_count || 9} herramientas activas · ${res.calls_count || 0} llamadas · Último uso: ${lastUsed}`;
+      }
+    } catch {
+      applyInactive('No se pudo consultar el estado MCP con el servidor', 'Sin conexión');
+    }
+  }
+
+  document.getElementById('uax-cfg-mcp-create')?.addEventListener('click', async (ev) => {
+    const btn = ev.currentTarget as HTMLButtonElement;
+    if (!(await isAuthenticated())) {
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Inicia sesión primero en /ingresar o /login' }));
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Generando conexión MCP...';
+    try {
+      await createMcpConnection(false);
+      await renderMcpCard();
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Conexión MCP creada ✓' }));
+    } catch (err) {
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: err instanceof Error ? err.message : 'No se pudo crear la conexión MCP',
+        })
+      );
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Crear conexión MCP';
+    }
+  });
+
+  document.getElementById('uax-cfg-mcp-toggle')?.addEventListener('click', (ev) => {
+    const input = document.getElementById('uax-cfg-mcp-url') as HTMLInputElement | null;
+    if (!input) return;
+    const isHidden = input.type === 'password';
+    input.type = isHidden ? 'text' : 'password';
+    (ev.currentTarget as HTMLButtonElement).textContent = isHidden ? 'Ocultar' : 'Mostrar';
+  });
+
+  document.getElementById('uax-cfg-mcp-copy')?.addEventListener('click', async () => {
+    if (!latestMcpUrl) return;
+    try {
+      await navigator.clipboard.writeText(latestMcpUrl);
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'URL MCP copiada al portapapeles ✓' }));
+    } catch {
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Usa "Mostrar" para copiar la URL manualmente' }));
+    }
+  });
+
+  document.getElementById('uax-cfg-mcp-copy-json')?.addEventListener('click', async () => {
+    if (!latestMcpJson) return;
+    try {
+      await navigator.clipboard.writeText(latestMcpJson);
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Configuración JSON MCP copiada ✓' }));
+    } catch {
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'No se pudo copiar el JSON' }));
+    }
+  });
+
+  document.getElementById('uax-cfg-mcp-rotate')?.addEventListener('click', async (ev) => {
+    const ok = window.confirm(
+      '¿Regenerar el token MCP? La URL anterior dejará de funcionar y tendrás que actualizar tu cliente IA.'
+    );
+    if (!ok) return;
+    const btn = ev.currentTarget as HTMLButtonElement;
+    btn.disabled = true;
+    try {
+      await createMcpConnection(true);
+      await renderMcpCard();
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Token MCP regenerado ✓' }));
+    } catch (err) {
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: err instanceof Error ? err.message : 'Error regenerando token MCP',
+        })
+      );
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById('uax-cfg-mcp-revoke')?.addEventListener('click', async (ev) => {
+    const ok = window.confirm('¿Revocar la conexión MCP actual? Cualquier asistente conectado perderá acceso.');
+    if (!ok) return;
+    const btn = ev.currentTarget as HTMLButtonElement;
+    btn.disabled = true;
+    try {
+      await revokeMcpConnection();
+      await renderMcpCard();
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Conexión MCP revocada ✓' }));
+    } catch (err) {
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: err instanceof Error ? err.message : 'No se pudo revocar la conexión MCP',
+        })
+      );
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  async function renderPushCard() {
+    const subEl = document.getElementById('uax-cfg-push-sub');
+    const pillEl = document.getElementById('uax-cfg-push-pill');
+    const metaEl = document.getElementById('uax-cfg-push-meta');
+
+    if (!(await isAuthenticated())) {
+      if (pillEl) {
+        pillEl.textContent = 'Requiere sesión';
+        pillEl.className = 'cfg-moodle-pill';
+      }
+      if (subEl) subEl.textContent = 'Inicia sesión para registrar este celular en avisos automáticos';
+      if (metaEl) metaEl.textContent = 'Sin sesión activa';
+      return;
+    }
+
+    try {
+      const status = await getPushStatus();
+      const devCount = status.devicesCount || 0;
+      const fcmOk = Boolean(status.fcm?.configured);
+      if (pillEl) {
+        pillEl.textContent = devCount > 0 ? `${devCount} activo${devCount === 1 ? '' : 's'} ✓` : fcmOk ? 'Listo' : 'Sin FCM';
+        pillEl.className = devCount > 0 ? 'cfg-moodle-pill is-ok' : 'cfg-moodle-pill';
+      }
+      if (subEl) {
+        subEl.textContent = fcmOk
+          ? `Firebase (${status.fcm.projectId || 'FCM'}) · Monitor ${status.monitor?.running ? 'activo' : 'inactivo'}`
+          : status.fcm?.error || 'Credenciales Firebase pendientes en servidor';
+      }
+      if (metaEl) {
+        const lastHist = status.history?.[0];
+        const lastTxt = lastHist
+          ? `${lastHist.course_name || lastHist.title} (${new Date(lastHist.sent_at).toLocaleString('es-PE', { hour12: true })})`
+          : 'Sin envíos aún';
+        metaEl.textContent = `Dispositivos activos: ${devCount} · Último aviso: ${lastTxt}`;
+      }
+    } catch {
+      if (pillEl) {
+        pillEl.textContent = 'Sin conexión';
+        pillEl.className = 'cfg-moodle-pill';
+      }
+    }
+  }
+
+  document.getElementById('uax-cfg-push-register')?.addEventListener('click', async (ev) => {
+    const btn = ev.currentTarget as HTMLButtonElement;
+    if (!(await isAuthenticated())) {
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Inicia sesión primero para registrar el dispositivo' }));
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Registrando...';
+    try {
+      const res = await initPushNotifications(true);
+      await renderPushCard();
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail:
+            res.firebaseConfigured === false
+              ? 'Falta google-services.json de Firebase (com.skrifna.uax) en el APK'
+              : res.registered
+                ? 'Dispositivo registrado para avisos Push con voz ✓'
+                : res.granted
+                  ? 'Permiso concedido · Esperando token FCM del dispositivo'
+                  : 'Disponible en APK Android (permite notificaciones en ajustes)',
+        })
+      );
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Registrar este dispositivo';
+    }
+  });
+
+  document.getElementById('uax-cfg-push-test')?.addEventListener('click', async (ev) => {
+    const btn = ev.currentTarget as HTMLButtonElement;
+    if (!(await isAuthenticated())) {
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Inicia sesión primero' }));
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Enviando aviso...';
+    try {
+      const res = await sendTestPushNotification({
+        title: 'Tienes una tarea pendiente',
+        body: 'Prueba de notificación con audio automático UAX',
+        alertKind: 'task_due_24h',
+      });
+      if (res.audioUrl && !Capacitor.isNativePlatform()) {
+        try {
+          await new Audio(res.audioUrl).play();
+        } catch {}
+      }
+      await renderPushCard();
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: res.ok
+            ? `Aviso Push enviado a ${res.sentCount} dispositivo(s) ✓`
+            : res.reason === 'no_registered_devices'
+              ? 'Sin dispositivos Android registrados aún (se reprodujo en navegador si aplica)'
+              : 'No se pudo entregar el push',
+        })
+      );
+    } catch (err) {
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: err instanceof Error ? err.message : 'Error enviando aviso de prueba',
+        })
+      );
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Probar aviso con voz';
+    }
+  });
+
+  document.getElementById('uax-replay-onboarding')?.addEventListener('click', async () => {
+    const ok = window.confirm(
+      '¿Seguro que deseas borrar TODA la información local, sesiones, caché y audios descargados para iniciar desde cero?'
+    );
+    if (!ok) return;
+
+    await resetUaxState().catch(() => {});
+    await clearAuthToken().catch(() => {});
+    await clearMoodleSession().catch(() => {});
+    await clearErpSession().catch(() => {});
+    await wipeAllUaxDatabases().catch(() => {});
+    try {
+      await Preferences.clear();
+    } catch {}
+    if (Capacitor.isNativePlatform()) {
+      for (const p of ['uax-cache-welcome.mp3', 'uax_downloads']) {
+        await Filesystem.deleteFile({ path: p, directory: Directory.Data }).catch(() => {});
+        await Filesystem.rmdir({ path: p, directory: Directory.Cache, recursive: true }).catch(() => {});
+      }
+    }
+    window.location.href = routePath('/?stay=1');
+  });
+
+  renderBackendCard();
+  renderMcpCard();
+  renderPushCard();
+  renderMoodleSession();
+  renderErpSession();
+  renderDbStats();
+
+  async function renderVoiceCache() {
+    const [meta, pack] = await Promise.all([getWelcomeAudioMeta(), getVoicePackManifest()]);
+    const metaEl = document.getElementById('uax-cfg-voice-meta');
+    const pillEl = document.getElementById('uax-cfg-voice-pill');
+    const playBtn = document.getElementById('uax-cfg-voice-play') as HTMLButtonElement | null;
+
+    if (!meta && !pack) {
+      if (metaEl) metaEl.textContent = 'Aún no has generado el saludo desde /perfil';
+      if (pillEl) {
+        pillEl.textContent = 'Pendiente';
+        pillEl.className = 'cfg-moodle-pill';
+      }
+      if (playBtn) playBtn.disabled = true;
+      return;
+    }
+
+    const kb = meta ? Math.max(1, Math.round(meta.sizeBytes / 1024)) : 0;
+    const packInfo = pack
+      ? `Pack Opus: ${pack.piezasFijas.length} fijas · ${pack.cursos.length} cursos · ${(pack.salones || []).length} salones`
+      : 'Sin pack Opus descargado';
+    if (metaEl) {
+      metaEl.textContent = `Voz: ${meta?.voice || pack?.voiceId || 'kumanta'}${kb ? ` · Saludo ${kb} KB` : ''} · ${packInfo}`;
+    }
+    if (pillEl) {
+      pillEl.textContent = 'Caché lista ✓';
+      pillEl.className = 'cfg-moodle-pill is-ok';
+    }
+    if (playBtn) playBtn.disabled = !meta;
+  }
+
+  document.getElementById('uax-cfg-voice-pack')?.addEventListener('click', async () => {
+    window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Descargando pack completo (horas, cursos y salones)...' }));
+    const res = await syncVoicePackOffline(undefined, { force: true });
+    await renderVoiceCache();
+    await renderDbStats();
+    window.dispatchEvent(
+      new CustomEvent('uax:toast', {
+        detail: res
+          ? `Pack descargado: ${res.totalClips} clips Opus (${Math.round(res.totalAudioBytes / 1024)} KB) ✓`
+          : 'No se pudo descargar el pack Opus',
+      })
+    );
+  });
+
+  document.getElementById('uax-cfg-voice-play')?.addEventListener('click', async () => {
+    const ok = await playCachedWelcomeVoice();
+    window.dispatchEvent(
+      new CustomEvent('uax:toast', {
+        detail: ok ? 'Reproduciendo bienvenida desde caché offline ✓' : 'No hay audio en caché aún',
+      })
+    );
+  });
+
+  renderVoiceCache();
+</script>
+
+<style>
+  .cfg-update-card,
+  .cfg-moodle-card {
+    padding: 15px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, #162246 0%, #111830 100%);
+    border: 1px solid rgba(74, 128, 255, 0.34);
+    margin-bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .cfg-moodle-card {
+    background: #12182c;
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .cfg-update-card__title-row,
+  .cfg-moodle-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 3px;
+  }
+
+  .cfg-update-card__title-row strong,
+  .cfg-moodle-card__head strong {
+    font-size: 0.96rem;
+    color: #ffffff;
+  }
+
+  .cfg-version-pill,
+  .cfg-moodle-pill {
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(58, 227, 156, 0.16);
+    color: #3ae39c;
+    font-size: 0.72rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .cfg-moodle-pill {
+    background: rgba(148, 163, 184, 0.18);
+    color: #cbd5e1;
+  }
+
+  .cfg-moodle-pill.is-ok {
+    background: rgba(58, 227, 156, 0.16);
+    color: #3ae39c;
+  }
+
+  .cfg-update-card__info p,
+  .cfg-moodle-card__head p {
+    font-size: 0.76rem;
+    color: #94a3b8;
+  }
+
+  .cfg-update-card__actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .cfg-upd-btn {
+    flex: 1;
+    height: 40px;
+    border-radius: 11px;
+    background: var(--color-primary);
+    color: #ffffff;
+    font-size: 0.84rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .cfg-moodle-connect {
+    width: 100%;
+  }
+
+  .cfg-upd-link {
+    padding: 0 12px;
+    height: 40px;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #dbeafe;
+    font-size: 0.8rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .cfg-moodle-details {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .cfg-moodle-details[hidden],
+  .cfg-moodle-empty[hidden] {
+    display: none;
+  }
+
+  .cfg-moodle-label {
+    font-size: 0.74rem;
+    color: #94a3b8;
+  }
+
+  .cfg-moodle-cookie-row {
+    display: flex;
+    gap: 6px;
+  }
+
+  .cfg-moodle-cookie-row input {
+    flex: 1;
+    min-width: 0;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #0a1020;
+    padding: 0 10px;
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: #e2e8f0;
+  }
+
+  .cfg-moodle-cookie-row button {
+    padding: 0 10px;
+    border-radius: 10px;
+    background: rgba(74, 128, 255, 0.18);
+    color: #bfdbfe;
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  .cfg-moodle-meta {
+    font-size: 0.72rem;
+    color: #94a3b8;
+    word-break: break-word;
+  }
+
+  .cfg-moodle-trace summary {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #93c5fd;
+    cursor: pointer;
+  }
+
+  .cfg-moodle-trace ul {
+    list-style: none;
+    margin-top: 8px;
+    max-height: 150px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  :global(.cfg-moodle-trace li) {
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #0a1020;
+    font-size: 0.7rem;
+    color: #cbd5e1;
+    word-break: break-all;
+  }
+
+  :global(.cfg-moodle-trace li span) {
+    color: #64748b;
+  }
+
+  .cfg-cookie-all-btn {
+    width: 100%;
+    margin-top: 8px;
+    height: 34px;
+    border-radius: 10px;
+    background: rgba(74, 128, 255, 0.16);
+    color: #bfdbfe;
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  .cfg-cookie-list {
+    max-height: 220px !important;
+  }
+
+  .cfg-mcp-pre {
+    margin-top: 8px;
+    padding: 10px;
+    border-radius: 10px;
+    background: #0a1020;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    line-height: 1.45;
+    color: #cbd5e1;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  :global(.cfg-cookie-item) {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  :global(.cfg-cookie-item__head) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  :global(.cfg-cookie-item__head strong) {
+    color: #e2e8f0;
+    font-size: 0.72rem;
+  }
+
+  :global(.cfg-cookie-item__badge) {
+    font-size: 0.65rem;
+    color: #93c5fd !important;
+  }
+
+  :global(.cfg-cookie-item__row) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  :global(.cfg-cookie-item__val) {
+    flex: 1;
+    min-width: 0;
+    padding: 5px 8px;
+    border-radius: 8px;
+    background: #070b16;
+    color: #cbd5e1;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global(.cfg-cookie-item__row button) {
+    padding: 5px 9px;
+    border-radius: 8px;
+    background: rgba(74, 128, 255, 0.18);
+    color: #bfdbfe;
+    font-size: 0.68rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .cfg-db-bar {
+    height: 8px;
+    width: 100%;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+  }
+
+  .cfg-db-bar__fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #4a80ff, #3ae39c);
+    transition: width 0.25s ease;
+  }
+
+  .cfg-db-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  .cfg-db-metric {
+    padding: 9px 8px;
+    border-radius: 12px;
+    background: #0a1020;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: center;
+  }
+
+  .cfg-db-metric span {
+    font-size: 0.65rem;
+    color: #94a3b8;
+  }
+
+  .cfg-db-metric strong {
+    font-size: 0.92rem;
+    color: #ffffff;
+  }
+
+  .cfg-moodle-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .cfg-moodle-btn {
+    flex: 1;
+    height: 38px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.07);
+    color: #e2e8f0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .cfg-moodle-btn--danger {
+    color: #fca5a5;
+    border: 1px solid rgba(239, 68, 68, 0.25);
+  }
+
+  .cfg-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .cfg-tile {
+    padding: 15px;
+    border-radius: 16px;
+    background: #12182c;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .cfg-tile strong {
+    font-size: 0.95rem;
+    color: #ffffff;
+  }
+
+  .cfg-tile span {
+    font-size: 0.74rem;
+    color: #94a3b8;
+  }
+
+  .cfg-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .cfg-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: #12182c;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #e2e8f0;
+    text-align: left;
+  }
+
+  .cfg-row--highlight {
+    border-color: rgba(74, 128, 255, 0.3);
+    color: #bfdbfe;
+  }
+
+  .cfg-row--danger {
+    color: #fca5a5;
+    border-color: rgba(239, 68, 68, 0.25);
+  }
+</style>

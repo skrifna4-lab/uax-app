@@ -1,0 +1,513 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CondorLogo from '../components/CondorLogo.astro';
+import { VOZ_CATALOG } from '../lib/tts';
+---
+
+<BaseLayout title="Perfil" showBottomNav={false} theme="dark" fullBleed={true}>
+  <section class="profile-modern">
+    <div class="profile-modern__glow" aria-hidden="true"></div>
+
+    <header class="profile-modern__head">
+      <div class="profile-modern__brand">
+        <CondorLogo size={38} color="#FFFFFF" />
+        <span class="profile-modern__step">PASO FINAL · PERFIL</span>
+      </div>
+      <h1 class="profile-modern__title">Configura tu perfil</h1>
+      <p class="profile-modern__sub">
+        Verifica tu nombre y elige la voz de tu asistente UAX.
+      </p>
+    </header>
+
+    <!-- Foto del estudiante sincronizada desde ERP UAC -->
+    <div class="profile-avatar-card">
+      <div class="profile-avatar-card__ring">
+        <img
+          id="uax-profile-avatar"
+          src="/images/avatar-joseph.jpg"
+          alt="Foto de perfil del estudiante"
+          class="profile-avatar-card__img"
+        />
+      </div>
+      <span id="uax-profile-avatar-badge" class="profile-avatar-card__badge">Foto sincronizada · ERP UAC</span>
+    </div>
+
+    <form id="uax-profile-form" class="profile-modern__form">
+      <div class="pf-row">
+        <div class="pf-field">
+          <label for="uax-input-firstname" class="pf-label">Nombre(s)</label>
+          <input
+            id="uax-input-firstname"
+            type="text"
+            class="pf-control"
+            value="Joseph Anthony"
+            placeholder="Ej. Joseph Anthony"
+            autocomplete="given-name"
+            required
+          />
+        </div>
+
+        <div class="pf-field">
+          <label for="uax-input-lastname" class="pf-label">Apellidos</label>
+          <input
+            id="uax-input-lastname"
+            type="text"
+            class="pf-control"
+            value="Quispe Condori"
+            placeholder="Ej. Quispe Condori"
+            autocomplete="family-name"
+            required
+          />
+        </div>
+      </div>
+
+      <div class="pf-field">
+        <div class="pf-label-row">
+          <label for="uax-input-voice" class="pf-label">Voz de la Inteligencia Artificial</label>
+          <button type="button" id="uax-test-voice-btn" class="pf-test-btn">
+            Probar voz
+          </button>
+        </div>
+        <select id="uax-input-voice" class="pf-control pf-select">
+          {VOZ_CATALOG.map((v) => (
+            <option value={v.id} selected={v.id === 'kumanta'}>
+              {v.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div class="pf-preview-box">
+        <span class="pf-preview-box__tag">Saludo de bienvenida offline</span>
+        <p id="uax-welcome-preview" class="pf-preview-box__text"></p>
+      </div>
+
+      <div id="uax-synth-status" class="pf-synth-status" hidden>
+        <span class="pf-synth-spinner" aria-hidden="true"></span>
+        <span id="uax-synth-status-text">Generando voz de bienvenida...</span>
+      </div>
+
+      <button type="submit" id="uax-profile-submit" class="pf-submit">
+        <span>Generar bienvenida y entrar</span>
+        <span>→</span>
+      </button>
+    </form>
+
+    <footer class="profile-modern__footer">
+      © 2026 Uax Skrifna.uk · Audio guardado en caché local para uso sin conexión
+    </footer>
+  </section>
+</BaseLayout>
+
+<script>
+  import {
+    authMe,
+    authUpdatePreferences,
+    isAuthenticated,
+  } from '../lib/api';
+  import { loadUaxState, saveUaxState } from '../lib/storage';
+  import { routePath } from '../lib/routes';
+  import {
+    buildWelcomeMessage,
+    fetchAvailableVoices,
+    generateAndCacheWelcomeVoice,
+    speakSpanish,
+    syncVoicePackOffline,
+  } from '../lib/tts';
+
+  async function initProfilePage() {
+    const firstInput = document.getElementById('uax-input-firstname') as HTMLInputElement | null;
+    const lastInput = document.getElementById('uax-input-lastname') as HTMLInputElement | null;
+    const voiceSelect = document.getElementById('uax-input-voice') as HTMLSelectElement | null;
+    const avatarImg = document.getElementById('uax-profile-avatar') as HTMLImageElement | null;
+    const avatarBadge = document.getElementById('uax-profile-avatar-badge');
+    const previewEl = document.getElementById('uax-welcome-preview');
+    const testBtn = document.getElementById('uax-test-voice-btn') as HTMLButtonElement | null;
+    const submitBtn = document.getElementById('uax-profile-submit') as HTMLButtonElement | null;
+    const statusBox = document.getElementById('uax-synth-status');
+    const statusText = document.getElementById('uax-synth-status-text');
+    const form = document.getElementById('uax-profile-form');
+
+    const updatePreview = () => {
+      if (previewEl) {
+        previewEl.textContent = `"${buildWelcomeMessage(firstInput?.value || 'Joseph Anthony')}"`;
+      }
+    };
+
+    let state = await loadUaxState();
+    const applyStateToInputs = () => {
+      if (firstInput && state.profile.firstName) {
+        firstInput.value = state.profile.firstName;
+      }
+      if (lastInput && state.profile.lastName) {
+        lastInput.value = state.profile.lastName;
+      }
+      if (avatarImg && state.profile.avatarDataUrl) {
+        avatarImg.src = state.profile.avatarDataUrl;
+      }
+      updatePreview();
+    };
+
+    applyStateToInputs();
+    firstInput?.addEventListener('input', updatePreview);
+
+    if (await isAuthenticated()) {
+      authMe()
+        .then(async (res) => {
+          state = await loadUaxState();
+          applyStateToInputs();
+          if (avatarBadge) {
+            avatarBadge.textContent = `Foto sincronizada · ${res.user.escuela || 'ERP UAC'}`;
+          }
+          if (voiceSelect && res.user.voice_model_id) {
+            voiceSelect.value = res.user.voice_model_id;
+          }
+        })
+        .catch(() => {});
+    }
+
+    // Cargar catálogo de voces actualizado del backend UAX
+    fetchAvailableVoices().then((voices) => {
+      if (!voiceSelect) return;
+      const desired = state.profile.voice || 'kumanta';
+      voiceSelect.innerHTML = voices
+        .map((v) => `<option value="${v.id.replace(/"/g, '&quot;')}">${v.label.replace(/</g, '&lt;')}</option>`)
+        .join('');
+      voiceSelect.value = voices.some((v) => v.id === desired) ? desired : 'kumanta';
+    });
+
+    testBtn?.addEventListener('click', async () => {
+      const voice = voiceSelect?.value || 'kumanta';
+      const firstName = (firstInput?.value || 'Joseph Anthony').trim();
+      testBtn.disabled = true;
+      testBtn.textContent = 'Sintetizando...';
+      const ok = await speakSpanish(`Hola ${firstName}, esta es mi voz para acompañarte en UAX.`, voice);
+      testBtn.disabled = false;
+      testBtn.textContent = 'Probar voz';
+      if (!ok) {
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', { detail: 'No se pudo previsualizar la voz (sin conexión)' })
+        );
+      }
+    });
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const firstName = (firstInput?.value || '').trim() || 'Joseph Anthony';
+      const lastName = (lastInput?.value || '').trim() || 'Quispe Condori';
+      const voice = voiceSelect?.value || 'kumanta';
+
+      const firstToken = firstName.split(/\s+/)[0] || firstName;
+      const lastInitial = lastName.charAt(0).toUpperCase();
+      const shortDisplayName = lastInitial ? `${firstToken} ${lastInitial}.` : firstToken;
+
+      if (submitBtn) submitBtn.disabled = true;
+      if (testBtn) testBtn.disabled = true;
+      if (statusBox) statusBox.hidden = false;
+
+      await saveUaxState({
+        onboardingDone: true,
+        profileDone: true,
+        profile: {
+          ...state.profile,
+          firstName,
+          lastName,
+          name: shortDisplayName,
+          voice,
+        },
+      });
+
+      const loggedIn = await isAuthenticated();
+      if (loggedIn) {
+        if (statusText) statusText.textContent = 'Guardando preferencias y descargando pack de voz Opus...';
+        await authUpdatePreferences({
+          voice_model_id: voice,
+          thinking_style: state.profile.thinkingStyle || 'analitico',
+        }).catch(() => {});
+
+        void syncVoicePackOffline(voice, { force: true });
+      }
+
+      const synth = await generateAndCacheWelcomeVoice(firstName, voice, (attempt, max, label) => {
+        if (statusText) statusText.textContent = `${label} (${attempt}/${max})`;
+      });
+
+      if (synth.ok) {
+        if (statusText) statusText.textContent = '¡Audio y pack de voz guardados en caché offline ✓!';
+        try {
+          sessionStorage.setItem('uax_play_welcome_now', '1');
+        } catch {
+          // Ignorar
+        }
+      } else {
+        if (statusText) {
+          statusText.textContent = `Entrando al panel con caché local (${synth.attemptsUsed} intentos)...`;
+        }
+      }
+
+      window.setTimeout(() => {
+        window.location.href = routePath('/panel');
+      }, 650);
+    });
+  }
+
+  initProfilePage();
+</script>
+
+<style>
+  .profile-modern {
+    position: relative;
+    flex: 1;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding: calc(28px + var(--safe-top)) 22px calc(24px + var(--safe-bottom));
+    background: linear-gradient(180deg, #0d1a42 0%, #090e1c 58%, #070b16 100%);
+    overflow: hidden;
+  }
+
+  .profile-modern__glow {
+    position: absolute;
+    top: -110px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 340px;
+    height: 340px;
+    border-radius: 999px;
+    background: radial-gradient(circle, rgba(44, 106, 246, 0.28) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .profile-modern__head {
+    position: relative;
+    z-index: 2;
+    margin-bottom: 18px;
+  }
+
+  .profile-modern__brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .profile-modern__step {
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: rgba(74, 128, 255, 0.16);
+    border: 1px solid rgba(74, 128, 255, 0.35);
+    color: #93c5fd;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+
+  .profile-modern__title {
+    font-size: 1.65rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+    margin-bottom: 4px;
+  }
+
+  .profile-modern__sub {
+    font-size: 0.85rem;
+    color: #94a3b8;
+  }
+
+  .profile-avatar-card {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 16px;
+    border-radius: 20px;
+    background: rgba(18, 26, 48, 0.78);
+    border: 1px solid rgba(114, 134, 255, 0.2);
+    margin-bottom: 16px;
+  }
+
+  .profile-avatar-card__ring {
+    width: 96px;
+    height: 96px;
+    border-radius: 9999px;
+    padding: 3px;
+    background: linear-gradient(135deg, #4a80ff, #3ae39c);
+    box-shadow: 0 10px 26px rgba(44, 106, 246, 0.32);
+  }
+
+  .profile-avatar-card__img {
+    width: 100%;
+    height: 100%;
+    border-radius: 9999px;
+    object-fit: cover;
+    display: block;
+    background: #0d1428;
+  }
+
+  .profile-avatar-card__badge {
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: rgba(58, 227, 156, 0.14);
+    color: #3ae39c;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  .profile-modern__form {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .pf-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .pf-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .pf-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .pf-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #cbd5e1;
+  }
+
+  .pf-test-btn {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(74, 128, 255, 0.2);
+    border: 1px solid rgba(74, 128, 255, 0.35);
+    color: #93c5fd;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+
+  .pf-control {
+    width: 100%;
+    height: 46px;
+    border-radius: 13px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(18, 26, 48, 0.92);
+    padding: 0 13px;
+    font-size: 0.88rem;
+    color: #ffffff;
+    outline: none;
+    transition: border-color 0.2s ease;
+  }
+
+  .pf-control:focus {
+    border-color: #4a80ff;
+  }
+
+  .pf-select option {
+    background: #0f172e;
+    color: #ffffff;
+  }
+
+  .pf-preview-box {
+    padding: 12px 14px;
+    border-radius: 15px;
+    background: rgba(18, 26, 48, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .pf-preview-box__tag {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #8ab4ff;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 4px;
+  }
+
+  .pf-preview-box__text {
+    font-size: 0.78rem;
+    color: #cbd5e1;
+    line-height: 1.45;
+  }
+
+  .pf-synth-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: rgba(44, 106, 246, 0.16);
+    border: 1px solid rgba(74, 128, 255, 0.34);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #dbeafe;
+  }
+
+  .pf-synth-status[hidden] {
+    display: none;
+  }
+
+  .pf-synth-spinner {
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    border: 2.5px solid rgba(147, 197, 253, 0.3);
+    border-top-color: #93c5fd;
+    animation: spin 0.8s linear infinite;
+    flex-shrink: 0;
+  }
+
+  .pf-submit {
+    margin-top: 4px;
+    height: 50px;
+    border-radius: 15px;
+    background: linear-gradient(135deg, #2c6af6, #4952e6);
+    color: #ffffff;
+    font-size: 0.94rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 12px 26px rgba(44, 106, 246, 0.35);
+    transition: transform 0.15s ease, opacity 0.15s ease;
+  }
+
+  .pf-submit:active {
+    transform: scale(0.98);
+  }
+
+  .pf-submit:disabled {
+    opacity: 0.65;
+  }
+
+  .profile-modern__footer {
+    position: relative;
+    z-index: 2;
+    margin-top: auto;
+    padding-top: 20px;
+    text-align: center;
+    font-size: 0.7rem;
+    color: #64748b;
+  }
+
+  @media (max-width: 360px) {
+    .pf-row {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

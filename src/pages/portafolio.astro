@@ -1,0 +1,210 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AppHeader from '../components/AppHeader.astro';
+import ModuleBanner from '../components/ModuleBanner.astro';
+---
+
+<BaseLayout title="Portafolio" theme="dark" showBottomNav={true}>
+  <AppHeader />
+  <ModuleBanner title="Portafolio de Apuntes" subtitle="Notas locales y capturas disponibles sin conexión" badge="Offline Ready" />
+
+  <div class="notes-card">
+    <textarea id="uax-note-input" rows="3" placeholder="Escribe un apunte rápido de clase..."></textarea>
+    <button type="button" id="uax-note-save">Guardar apunte local</button>
+  </div>
+
+  <ul id="uax-notes-list" class="notes-list"></ul>
+</BaseLayout>
+
+<script>
+  import { createUserActivity, deleteUserActivity, getUserActivities, isAuthenticated } from '../lib/api';
+  import { listNotes, putNote, deleteNote } from '../lib/db/uax-db';
+
+  const KEY = 'uax_portfolio_notes_v1';
+  const input = document.getElementById('uax-note-input') as HTMLTextAreaElement | null;
+  const saveBtn = document.getElementById('uax-note-save');
+  const list = document.getElementById('uax-notes-list');
+
+  interface DisplayNote {
+    id: string;
+    remoteId?: string;
+    title: string;
+    synced: boolean;
+  }
+
+  let currentNotes: DisplayNote[] = [];
+
+  function getLegacyNotes(): string[] {
+    try {
+      const raw = window.localStorage.getItem(KEY);
+      return raw ? (JSON.parse(raw) as string[]) : ['Límites laterales: verificar existencia por izquierda y derecha.'];
+    } catch {
+      return [];
+    }
+  }
+
+  function renderNotes() {
+    if (!list) return;
+    list.innerHTML = '';
+    for (const note of currentNotes) {
+      const li = document.createElement('li');
+      li.className = 'notes-item';
+      li.style.display = 'flex';
+      li.style.justifyContent = 'space-between';
+      li.style.alignItems = 'center';
+      li.style.gap = '10px';
+
+      const textSpan = document.createElement('span');
+      textSpan.textContent = note.title;
+      li.appendChild(textSpan);
+
+      const right = document.createElement('div');
+      right.style.display = 'flex';
+      right.style.alignItems = 'center';
+      right.style.gap = '8px';
+
+      const badge = document.createElement('small');
+      badge.style.color = note.synced ? '#3ae39c' : '#94a3b8';
+      badge.style.fontSize = '0.7rem';
+      badge.textContent = note.synced ? 'Nube ✓' : 'Local';
+      right.appendChild(badge);
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.textContent = '✕';
+      delBtn.style.color = '#f87171';
+      delBtn.addEventListener('click', async () => {
+        currentNotes = currentNotes.filter((n) => n.id !== note.id);
+        renderNotes();
+        await deleteNote(note.id).catch(() => {});
+        if (note.remoteId) {
+          void deleteUserActivity(note.remoteId);
+        }
+      });
+      right.appendChild(delBtn);
+
+      li.appendChild(right);
+      list.appendChild(li);
+    }
+  }
+
+  async function initPortfolio() {
+    const dbNotes = await listNotes().catch(() => []);
+    if (dbNotes.length > 0) {
+      currentNotes = dbNotes
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .map((n) => ({ id: n.id, title: n.title || n.body, synced: false }));
+    } else {
+      currentNotes = getLegacyNotes().map((txt, idx) => ({
+        id: `local-${idx}`,
+        title: txt,
+        synced: false,
+      }));
+    }
+    renderNotes();
+
+    if (await isAuthenticated()) {
+      try {
+        const { data } = await getUserActivities('apunte', false);
+        if (data.length > 0) {
+          const seen = new Set(data.map((d) => d.title.trim()));
+          const merged: DisplayNote[] = data.map((d) => ({
+            id: d.client_id || d.id,
+            remoteId: d.id,
+            title: d.title,
+            synced: true,
+          }));
+          for (const loc of currentNotes) {
+            if (!seen.has(loc.title.trim())) merged.push(loc);
+          }
+          currentNotes = merged;
+          renderNotes();
+        }
+      } catch {
+        // Seguir offline
+      }
+    }
+  }
+
+  saveBtn?.addEventListener('click', async () => {
+    const val = input?.value.trim();
+    if (!val) return;
+    const id = `note-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const newNote: DisplayNote = { id, title: val, synced: false };
+    currentNotes = [newNote, ...currentNotes];
+    if (input) input.value = '';
+    renderNotes();
+
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify(currentNotes.map((n) => n.title)));
+    } catch {}
+    await putNote({ id, courseId: 'general', title: val, body: val, updatedAt: Date.now() }).catch(() => {});
+
+    if (await isAuthenticated()) {
+      const saved = await createUserActivity({
+        client_id: id,
+        kind: 'apunte',
+        title: val,
+        description: val,
+        modality: 'Portafolio',
+      });
+      if (saved.id && saved.id !== id) {
+        newNote.remoteId = saved.id;
+        newNote.synced = true;
+        renderNotes();
+      }
+    }
+    window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Apunte guardado y sincronizado ✓' }));
+  });
+
+  void initPortfolio();
+</script>
+
+<style>
+  .notes-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border-radius: 16px;
+    background: #12182c;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    margin-bottom: 14px;
+  }
+
+  .notes-card textarea {
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #0c1222;
+    padding: 10px 12px;
+    color: #f8fafc;
+    font-size: 0.86rem;
+    resize: vertical;
+  }
+
+  .notes-card button {
+    padding: 11px;
+    border-radius: 12px;
+    background: var(--color-primary);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.86rem;
+  }
+
+  .notes-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  :global(.notes-item) {
+    padding: 13px 14px;
+    border-radius: 14px;
+    background: #12182c;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    font-size: 0.84rem;
+    color: #e2e8f0;
+  }
+</style>

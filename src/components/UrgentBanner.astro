@@ -1,0 +1,533 @@
+---
+import { URGENT_TASK } from '../lib/api';
+---
+
+<section class="urgent-banner" aria-label="Entrega urgente">
+  <div class="urgent-banner__info">
+    <div class="urgent-banner__top">
+      <span id="uax-urgent-badge" class="urgent-banner__badge">PENDIENTE</span>
+      <span id="uax-urgent-due" class="urgent-banner__due">Cargando...</span>
+    </div>
+    <h2 id="uax-urgent-title" class="urgent-banner__title">Sincronizando entregas...</h2>
+    <p class="urgent-banner__meta">
+      <span id="uax-urgent-course">Moodle UAC</span>
+      <span class="urgent-banner__sep">·</span>
+      <span id="uax-urgent-format" class="urgent-banner__format">Verificando estado</span>
+    </p>
+  </div>
+
+  <button type="button" class="urgent-banner__btn" id="uax-quick-submit-btn">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96ZM14 13v4h-4v-4H7l5-5 5 5h-3Z" />
+    </svg>
+    <span id="uax-quick-submit-label">Entrega rápida</span>
+  </button>
+</section>
+
+<div id="uax-urgent-sheet" class="uax-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="uax-urgent-sheet-title">
+  <div class="uax-sheet">
+    <div class="urgent-sheet__head">
+      <div>
+        <span id="uax-urgent-sheet-state" class="urgent-sheet__pill">No entregado</span>
+        <h3 id="uax-urgent-sheet-title">Entrega rápida — Moodle UAC</h3>
+      </div>
+      <button type="button" id="uax-urgent-close" class="urgent-sheet__close" aria-label="Cerrar">✕</button>
+    </div>
+
+    <p id="uax-urgent-sheet-desc" class="urgent-sheet__desc">Cargando detalles de la actividad...</p>
+
+    <div id="uax-urgent-sheet-materials" class="urgent-sheet__materials" hidden></div>
+
+    <a id="uax-urgent-open-full" href="/tareas" class="urgent-sheet__full-link" hidden>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        <polyline points="14 2 14 8 20 8" />
+        <line x1="16" y1="13" x2="8" y2="13" />
+        <line x1="16" y1="17" x2="8" y2="17" />
+      </svg>
+      <span>Ir al trabajo completo e instrucciones</span>
+      <span>→</span>
+    </a>
+
+    <label class="urgent-sheet__dropzone">
+      <input type="file" id="uax-urgent-file" accept=".pdf,application/pdf" hidden />
+      <span id="uax-urgent-file-name">Toca para seleccionar archivo PDF</span>
+    </label>
+    <button type="button" id="uax-urgent-confirm" class="urgent-sheet__submit">
+      Enviar entrega ahora
+    </button>
+  </div>
+</div>
+
+<script>
+  import {
+    downloadAulaFileAuthenticated,
+    fileToBase64,
+    formatDueDate,
+    getAulaActivityPreview,
+    getAulaRadar,
+    isAuthenticated,
+    prepareAulaAssignment,
+    submitAulaAssignment,
+    URGENT_TASK,
+    type AulaRadarItem,
+  } from '../lib/api';
+  import { routePath } from '../lib/routes';
+  import { loadUaxState, saveUaxState } from '../lib/storage';
+
+  async function initUrgentBanner() {
+    const btn = document.getElementById('uax-quick-submit-btn') as HTMLButtonElement | null;
+    const label = document.getElementById('uax-quick-submit-label');
+    const badgeEl = document.getElementById('uax-urgent-badge');
+    const dueEl = document.getElementById('uax-urgent-due');
+    const titleEl = document.getElementById('uax-urgent-title');
+    const courseEl = document.getElementById('uax-urgent-course');
+    const formatEl = document.getElementById('uax-urgent-format');
+    const sheetStateEl = document.getElementById('uax-urgent-sheet-state');
+    const sheetTitleEl = document.getElementById('uax-urgent-sheet-title');
+    const sheetDescEl = document.getElementById('uax-urgent-sheet-desc');
+    const sheetMatsEl = document.getElementById('uax-urgent-sheet-materials');
+    const openFullEl = document.getElementById('uax-urgent-open-full') as HTMLAnchorElement | null;
+    const sheet = document.getElementById('uax-urgent-sheet');
+    const closeBtn = document.getElementById('uax-urgent-close');
+    const fileInput = document.getElementById('uax-urgent-file') as HTMLInputElement | null;
+    const fileNameEl = document.getElementById('uax-urgent-file-name');
+    const confirmBtn = document.getElementById('uax-urgent-confirm') as HTMLButtonElement | null;
+
+    let activeUrgentItem: AulaRadarItem | null = null;
+    let selectedFile: File | null = null;
+
+    const authed = await isAuthenticated();
+    if (!authed) {
+      const state = await loadUaxState();
+      if (badgeEl) badgeEl.textContent = URGENT_TASK.badge;
+      if (dueEl) dueEl.textContent = URGENT_TASK.dueText;
+      if (titleEl) titleEl.textContent = URGENT_TASK.title;
+      if (courseEl) courseEl.textContent = URGENT_TASK.subtitleCourse;
+      if (formatEl) formatEl.textContent = URGENT_TASK.subtitleFormat;
+      if (state.submittedUrgent && label) {
+        label.textContent = 'Entregado ✓';
+        btn?.classList.add('is-done');
+      }
+    }
+
+    const applyTopCandidate = (radarData: { items?: AulaRadarItem[]; counts?: { submitted?: number } }) => {
+      // Estricto: solo tareas realmente pendientes/borrador (nunca 'submitted')
+      const candidates = (radarData.items || []).filter(
+        (item) => item.state === 'ready' || item.state === 'draft'
+      );
+      const priority: Record<string, number> = {
+        critica: 0,
+        alta: 1,
+        media: 2,
+        normal: 3,
+        entregada: 4,
+        cerrada: 5,
+      };
+      candidates.sort((a, b) => {
+        const pDiff = (priority[a.urgency] ?? 9) - (priority[b.urgency] ?? 9);
+        if (pDiff !== 0) return pDiff;
+        return (a.due_timestamp || 9e12) - (b.due_timestamp || 9e12);
+      });
+
+      const top = candidates[0];
+      if (!top) {
+        activeUrgentItem = null;
+        if (badgeEl) badgeEl.textContent = 'AL DÍA';
+        if (dueEl) dueEl.textContent = 'Sin entregas pendientes';
+        if (titleEl) titleEl.textContent = 'Todas tus entregas abiertas están enviadas';
+        if (courseEl) courseEl.textContent = 'Moodle UAC';
+        if (formatEl) formatEl.textContent = `${radarData.counts?.submitted ?? 0} enviadas ✓`;
+        if (label) label.textContent = 'Al día ✓';
+        btn?.classList.add('is-done');
+        return;
+      }
+
+      activeUrgentItem = top;
+      const isNoDue = !top.due_12h && !top.due;
+      if (badgeEl) {
+        badgeEl.textContent = top.state === 'draft' ? 'BORRADOR' : isNoDue ? 'NO ENTREGADO' : top.urgency.toUpperCase();
+      }
+      if (dueEl) {
+        dueEl.textContent = top.due_12h || (top.due ? formatDueDate(top.due) : 'Sin fecha límite');
+      }
+      if (titleEl) titleEl.textContent = top.title;
+      if (courseEl) courseEl.textContent = top.course;
+      if (formatEl) formatEl.textContent = `${top.delivery_label || 'No entregado'} · PDF (Moodle)`;
+      if (label) label.textContent = 'Entrega rápida';
+      btn?.classList.remove('is-done');
+    };
+
+    if (authed) {
+      getAulaRadar()
+        .then(({ data }) => applyTopCandidate(data))
+        .catch(() => {});
+    }
+
+    async function hydrateQuickSheet(item: AulaRadarItem) {
+      if (sheetStateEl) sheetStateEl.textContent = item.delivery_label || 'No entregado';
+      if (sheetTitleEl) sheetTitleEl.textContent = item.title;
+      if (sheetDescEl) {
+        const dueLabel = item.due_12h || (item.due ? formatDueDate(item.due) : 'Sin fecha límite');
+        sheetDescEl.textContent = `${item.course} · Vence: ${dueLabel}${item.intro ? `\n${item.intro}` : ''}`;
+      }
+      if (openFullEl) {
+        const q = new URLSearchParams({
+          courseId: String(item.course_id),
+          cmid: String(item.activity_id),
+          type: 'assign',
+          title: item.title,
+          courseName: item.course,
+        });
+        openFullEl.href = routePath(`/actividad?${q.toString()}`);
+        openFullEl.hidden = false;
+      }
+      if (sheetMatsEl) {
+        sheetMatsEl.hidden = true;
+        sheetMatsEl.innerHTML = '';
+      }
+
+      try {
+        const { data } = await getAulaActivityPreview(item.course_id, item.activity_id);
+        if (!activeUrgentItem || activeUrgentItem.activity_id !== item.activity_id) return;
+        const instr = (data.assignment?.instructions || data.text || '').trim();
+        const dueLabel = item.due_12h || (item.due ? formatDueDate(item.due) : 'Sin fecha límite');
+        if (sheetDescEl) {
+          sheetDescEl.textContent = instr
+            ? `${item.course} · ${dueLabel} — ${instr}`
+            : `${item.course} · Vence: ${dueLabel} · Adjunta tu archivo PDF para entregar.`;
+        }
+        const guideFiles = (data.files || []).filter((f) => !f.kind || f.kind === 'instruction');
+        if (sheetMatsEl && guideFiles.length > 0) {
+          sheetMatsEl.hidden = false;
+          sheetMatsEl.innerHTML = '';
+          const title = document.createElement('span');
+          title.className = 'urgent-sheet__mat-lbl';
+          title.textContent = 'Material adjunto del docente:';
+          sheetMatsEl.appendChild(title);
+          for (const gf of guideFiles.slice(0, 3)) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'urgent-sheet__mat-btn';
+            b.textContent = `Descargar: ${gf.name}`;
+            b.addEventListener('click', async () => {
+              try {
+                const dl = await downloadAulaFileAuthenticated(gf.url, gf.name);
+                const a = document.createElement('a');
+                a.href = dl.blobUrl;
+                a.download = dl.filename;
+                a.target = '_blank';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+              } catch (err) {
+                window.dispatchEvent(
+                  new CustomEvent('uax:toast', {
+                    detail: err instanceof Error ? err.message : 'No se pudo descargar el material',
+                  })
+                );
+              }
+            });
+            sheetMatsEl.appendChild(b);
+          }
+        }
+      } catch {
+        // Ya mostramos curso, estado y botón para ir al detalle
+      }
+    }
+
+    btn?.addEventListener('click', () => {
+      if (activeUrgentItem) {
+        void hydrateQuickSheet(activeUrgentItem);
+      } else if (sheetDescEl) {
+        if (sheetStateEl) sheetStateEl.textContent = 'Al día';
+        if (sheetTitleEl) sheetTitleEl.textContent = 'Sin entregas pendientes';
+        sheetDescEl.textContent = 'No hay entregas abiertas pendientes por ahora.';
+        if (openFullEl) openFullEl.hidden = true;
+      }
+      sheet?.classList.add('is-open');
+    });
+
+    closeBtn?.addEventListener('click', () => sheet?.classList.remove('is-open'));
+    sheet?.addEventListener('click', (e) => {
+      if (e.target === sheet) sheet.classList.remove('is-open');
+    });
+
+    fileInput?.addEventListener('change', () => {
+      const f = fileInput.files?.[0] ?? null;
+      selectedFile = f;
+      if (f && fileNameEl) {
+        fileNameEl.textContent = `Seleccionado: ${f.name} (${(f.size / 1024).toFixed(0)} KB)`;
+      }
+    });
+
+    confirmBtn?.addEventListener('click', async () => {
+      if (!activeUrgentItem) {
+        sheet?.classList.remove('is-open');
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', { detail: 'No tienes entregas abiertas pendientes ✓' })
+        );
+        return;
+      }
+
+      if (!selectedFile) {
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', { detail: 'Selecciona primero un archivo PDF' })
+        );
+        return;
+      }
+
+      if (!selectedFile.name.toLowerCase().endsWith('.pdf')) {
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', { detail: 'El archivo debe ser formato .pdf' })
+        );
+        return;
+      }
+
+      if (selectedFile.size > 10 * 1024 * 1024) {
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', { detail: 'El PDF excede el límite de 10 MB' })
+        );
+        return;
+      }
+
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = 'Solicitando ticket Moodle...';
+
+      try {
+        const prep = await prepareAulaAssignment(
+          activeUrgentItem.course_id,
+          activeUrgentItem.activity_id
+        );
+        confirmBtn.textContent = 'Subiendo PDF a Moodle...';
+        const base64 = await fileToBase64(selectedFile);
+        const res = await submitAulaAssignment(
+          activeUrgentItem.course_id,
+          activeUrgentItem.activity_id,
+          prep.ticket,
+          [{ name: selectedFile.name, data: base64 }]
+        );
+
+        await saveUaxState({ submittedUrgent: true });
+        sheet?.classList.remove('is-open');
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', { detail: `${res.status || 'Enviado para calificar'} ✓` })
+        );
+        const refreshed = await getAulaRadar({ refresh: true }).catch(() => null);
+        if (refreshed) applyTopCandidate(refreshed.data);
+      } catch (err) {
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', {
+            detail: err instanceof Error ? err.message : 'No se pudo enviar la tarea a Moodle',
+          })
+        );
+      } finally {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = 'Enviar entrega ahora';
+      }
+    });
+  }
+
+  initUrgentBanner();
+</script>
+
+<style>
+  .urgent-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 14px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, rgba(22, 30, 56, 0.92) 0%, rgba(16, 22, 42, 0.96) 100%);
+    border: 1px solid rgba(102, 122, 225, 0.28);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    margin-bottom: 18px;
+  }
+
+  .urgent-banner__info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .urgent-banner__top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+  }
+
+  .urgent-banner__badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 5px;
+    background-color: #7c2334;
+    color: #ffdce2;
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .urgent-banner__due {
+    font-size: 0.72rem;
+    color: #9ba7c2;
+  }
+
+  .urgent-banner__title {
+    font-size: 0.87rem;
+    font-weight: 700;
+    color: #f8fafc;
+    line-height: 1.25;
+    margin-bottom: 4px;
+  }
+
+  .urgent-banner__meta {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    color: #7d89a8;
+  }
+
+  .urgent-banner__format {
+    color: #b75a6b;
+    font-weight: 500;
+  }
+
+  .urgent-banner__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding: 8px 11px;
+    border-radius: 10px;
+    background: rgba(11, 16, 33, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+    font-size: 0.76rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: transform 0.16s ease, border-color 0.2s ease, background-color 0.2s ease;
+  }
+
+  .urgent-banner__btn:active {
+    transform: scale(0.95);
+  }
+
+  .urgent-banner__btn.is-done {
+    border-color: rgba(58, 227, 156, 0.55);
+    color: #3ae39c;
+  }
+
+  .urgent-sheet__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .urgent-sheet__head h3 {
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .urgent-sheet__close {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+  }
+
+  .urgent-sheet__desc {
+    font-size: 0.84rem;
+    color: #cbd5e1;
+    line-height: 1.4;
+    margin-bottom: 12px;
+    white-space: pre-line;
+  }
+
+  .urgent-sheet__pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.16);
+    color: #fbbf24;
+    font-size: 0.65rem;
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+
+  .urgent-sheet__materials {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .urgent-sheet__materials[hidden] {
+    display: none;
+  }
+
+  :global(.urgent-sheet__mat-lbl) {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #93c5fd;
+  }
+
+  :global(.urgent-sheet__mat-btn) {
+    text-align: left;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    color: #bae6fd;
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+
+  .urgent-sheet__full-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #dbeafe;
+    font-size: 0.8rem;
+    font-weight: 700;
+    margin-bottom: 12px;
+  }
+
+  .urgent-sheet__full-link[hidden] {
+    display: none;
+  }
+
+  .urgent-sheet__dropzone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 14px;
+    border-radius: 14px;
+    border: 1.5px dashed rgba(74, 128, 255, 0.45);
+    background: rgba(74, 128, 255, 0.08);
+    color: #cbd5e1;
+    font-size: 0.84rem;
+    text-align: center;
+    cursor: pointer;
+    margin-bottom: 14px;
+  }
+
+  .urgent-sheet__submit {
+    width: 100%;
+    padding: 13px;
+    border-radius: 14px;
+    background: var(--color-primary);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.9rem;
+  }
+</style>

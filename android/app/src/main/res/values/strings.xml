@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">UAX</string>
+    <string name="title_activity_main">UAX</string>
+    <string name="package_name">uax.uax</string>
+    <string name="custom_url_scheme">uax.uax</string>
+</resources>

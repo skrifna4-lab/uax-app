@@ -1,0 +1,2453 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { routePath } from '../lib/routes';
+---
+
+<BaseLayout title="Actividad" theme="dark" showBottomNav={true}>
+  <div class="act-shell">
+    <!-- Barra superior fija -->
+    <header class="act-topbar">
+      <div class="act-topbar__left">
+        <a id="uax-act-back" href={routePath('/cursos')} class="act-topbar__back" aria-label="Volver">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </a>
+        <div class="act-topbar__titles">
+          <span id="uax-act-breadcrumb" class="act-topbar__eyebrow">AULA VIRTUAL • ACTIVIDAD</span>
+          <strong id="uax-act-topbar-title" class="act-topbar__name">Cargando actividad...</strong>
+        </div>
+      </div>
+
+      <button type="button" id="uax-act-refresh" class="act-refresh-btn" aria-label="Sincronizar actividad" title="Actualizar en tiempo real">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+          <polyline points="21 3 21 9 15 9" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- Contenedor principal renderizado adaptativamente -->
+    <div id="uax-act-root" class="act-root">
+      <div class="act-loading">
+        <span class="act-spinner" aria-hidden="true"></span>
+        <span>Cargando detalle en tiempo real desde Moodle UAC...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Vista Previa Rápida de Archivo -->
+  <div id="uax-file-preview-modal" class="uax-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="uax-fp-title">
+    <div class="uax-sheet uax-sheet--tall">
+      <div class="fp-head">
+        <div>
+          <span class="fp-tag">Vista previa • Archivo Moodle</span>
+          <h3 id="uax-fp-title" class="fp-title">Documento</h3>
+        </div>
+        <button type="button" id="uax-fp-close" class="fp-close" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div id="uax-fp-body" class="fp-body">Cargando archivo...</div>
+
+      <div class="fp-actions">
+        <button type="button" id="uax-fp-download" class="fp-btn fp-btn--primary">Descargar en el dispositivo</button>
+        <button type="button" id="uax-fp-share" class="fp-btn fp-btn--ghost" hidden>Compartir</button>
+        <button type="button" id="uax-fp-dismiss" class="fp-btn fp-btn--ghost">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { Capacitor } from '@capacitor/core';
+  import {
+    createAulaWatch,
+    fileToBase64,
+    getAulaActivityPreview,
+    getAulaAutologin,
+    getAulaCourseGrades,
+    getAulaRadar,
+    hasCachedKey,
+    isAuthenticated,
+    prepareAulaAssignment,
+    prepareRemoveAulaAssignment,
+    removeAulaAssignment,
+    submitAulaAssignment,
+    type AulaActivityFile,
+    type AulaActivityPreviewResponse,
+    type AulaCourseGradeItem,
+    type AulaRadarItem,
+  } from '../lib/api';
+  import {
+    checkDeviceFile,
+    downloadAndStoreDeviceFile,
+    openDeviceFile,
+    shareDeviceFile,
+    type DeviceFileState,
+  } from '../lib/files';
+  import { routePath } from '../lib/routes';
+
+  const params = new URLSearchParams(window.location.search);
+  const courseId = Number(params.get('courseId') || '0');
+  const cmid = Number(params.get('cmid') || '0');
+  const hintType = (params.get('type') || 'assign').toLowerCase();
+  const hintTitle = params.get('title') || 'Actividad académica';
+  const courseName = params.get('courseName') || 'Aula Virtual UAC';
+  let forceUploadMode = params.get('mode') === 'upload';
+
+  const rootEl = document.getElementById('uax-act-root');
+  const backEl = document.getElementById('uax-act-back') as HTMLAnchorElement | null;
+  const breadcrumbEl = document.getElementById('uax-act-breadcrumb');
+  const topTitleEl = document.getElementById('uax-act-topbar-title');
+  const refreshBtn = document.getElementById('uax-act-refresh') as HTMLButtonElement | null;
+
+  const fpModal = document.getElementById('uax-file-preview-modal');
+  const fpTitle = document.getElementById('uax-fp-title');
+  const fpBody = document.getElementById('uax-fp-body');
+  const fpDownloadBtn = document.getElementById('uax-fp-download') as HTMLButtonElement | null;
+  const fpShareBtn = document.getElementById('uax-fp-share') as HTMLButtonElement | null;
+
+  let activePreviewUrl: string | null = null;
+  let activePreviewName = 'archivo.pdf';
+  let activeDeviceState: DeviceFileState | null = null;
+  let currentZoom = 100;
+
+  if (backEl) {
+    backEl.href = courseId
+      ? routePath(`/curso?id=${courseId}&name=${encodeURIComponent(courseName)}`)
+      : routePath('/tareas');
+  }
+  if (topTitleEl) topTitleEl.textContent = hintTitle;
+
+  function initialsFromName(name: string): string {
+    const clean = name.replace(/,/g, ' ').trim();
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return (parts[0] || 'UA').slice(0, 2).toUpperCase();
+  }
+
+  function formatBytesHuman(bytes?: number): string {
+    if (!bytes || bytes <= 0) return '';
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
+  function buildDownloadedInlinePreview(
+    st: DeviceFileState,
+    filename: string
+  ): HTMLElement {
+    const wrap = document.createElement('div');
+    wrap.id = 'uax-res-zoom-wrap';
+    wrap.className = 'act-zoom-wrap';
+
+    const low = filename.toLowerCase();
+    const mime = (st.mimeType || '').toLowerCase();
+
+    if (mime.startsWith('image/') && st.blobUrl) {
+      const img = document.createElement('img');
+      img.src = st.blobUrl;
+      img.alt = filename;
+      img.className = 'fp-image';
+      wrap.appendChild(img);
+    } else if ((mime.startsWith('audio/') || /\.(mp3|wav|ogg|opus|m4a)$/.test(low)) && st.blobUrl) {
+      const audio = document.createElement('audio');
+      audio.controls = true;
+      audio.src = st.blobUrl;
+      audio.className = 'act-media-audio';
+      wrap.appendChild(audio);
+    } else if ((mime.startsWith('video/') || /\.(mp4|webm)$/.test(low)) && st.blobUrl) {
+      const video = document.createElement('video');
+      video.controls = true;
+      video.src = st.blobUrl;
+      video.className = 'act-media-video';
+      wrap.appendChild(video);
+    } else if ((mime.includes('pdf') || low.endsWith('.pdf')) && st.blobUrl && !Capacitor.isNativePlatform()) {
+      const frame = document.createElement('iframe');
+      frame.src = st.blobUrl;
+      frame.className = 'fp-iframe';
+      frame.title = filename;
+      wrap.appendChild(frame);
+    } else {
+      const box = document.createElement('div');
+      box.className = 'fp-note';
+      const sz = formatBytesHuman(st.sizeBytes);
+      box.textContent = `Archivo "${st.filename}" guardado en tu dispositivo${sz ? ` (${sz})` : ''}. Toca "Visualizar / Abrir" para abrirlo y editarlo/anotarlo con tu app predeterminada, o "Compartir" para enviarlo.`;
+      wrap.appendChild(box);
+    }
+    return wrap;
+  }
+
+  async function handleDownloadFile(file: AulaActivityFile): Promise<DeviceFileState | null> {
+    window.dispatchEvent(new CustomEvent('uax:toast', { detail: `Descargando ${file.name} en tu dispositivo...` }));
+    try {
+      const dl = await downloadAndStoreDeviceFile(file.url, file.name);
+      const sz = formatBytesHuman(dl.sizeBytes);
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: `${dl.filename} descargado y guardado${sz ? ` (${sz})` : ''} ✓`,
+        })
+      );
+      return dl;
+    } catch (err) {
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: err instanceof Error ? err.message : 'No se pudo descargar el archivo',
+        })
+      );
+      return null;
+    }
+  }
+
+  async function renderPreviewModalState(file: AulaActivityFile) {
+    if (!fpBody) return;
+    const st = await checkDeviceFile(file.name);
+    activeDeviceState = st;
+    fpBody.innerHTML = '';
+
+    if (!st.exists) {
+      const ext = (file.name.split('.').pop() || 'ARCHIVO').toUpperCase().slice(0, 6);
+      const promptBox = document.createElement('div');
+      promptBox.className = 'act-dl-prompt';
+      promptBox.innerHTML = `
+        <div class="act-dl-prompt__badge">${ext}</div>
+        <h4>¿Quieres descargar este archivo en tu dispositivo?</h4>
+        <p class="act-dl-prompt__name"></p>
+        <p class="act-dl-prompt__sub">Una vez descargado podrás visualizarlo, manipularlo con tus apps (PDF, Office, reproductor MP3) y compartirlo fácilmente.</p>
+      `;
+      const nameEl = promptBox.querySelector('.act-dl-prompt__name');
+      if (nameEl) nameEl.textContent = file.name;
+      fpBody.appendChild(promptBox);
+
+      if (fpDownloadBtn) {
+        fpDownloadBtn.disabled = false;
+        fpDownloadBtn.textContent = 'Descargar en el dispositivo';
+      }
+      if (fpShareBtn) fpShareBtn.hidden = true;
+      return;
+    }
+
+    const okHead = document.createElement('div');
+    okHead.className = 'act-dl-status-bar';
+    okHead.innerHTML = `<span class="act-pill-dl-ok">Descargado en tu dispositivo ✓</span><small>${formatBytesHuman(st.sizeBytes)}</small>`;
+    fpBody.appendChild(okHead);
+    fpBody.appendChild(buildDownloadedInlinePreview(st, file.name));
+
+    if (fpDownloadBtn) {
+      fpDownloadBtn.disabled = false;
+      fpDownloadBtn.textContent = 'Visualizar / Abrir';
+    }
+    if (fpShareBtn) fpShareBtn.hidden = false;
+  }
+
+  async function openFilePreview(file: AulaActivityFile) {
+    activePreviewUrl = file.url;
+    activePreviewName = file.name;
+    activeDeviceState = null;
+    if (fpTitle) fpTitle.textContent = file.name;
+    if (fpBody) fpBody.innerHTML = '<div class="act-loading">Verificando archivo en el dispositivo...</div>';
+    if (fpShareBtn) fpShareBtn.hidden = true;
+    fpModal?.classList.add('is-open');
+
+    try {
+      await renderPreviewModalState(file);
+    } catch (err) {
+      if (fpBody) {
+        fpBody.textContent = err instanceof Error ? err.message : 'No se pudo preparar el archivo.';
+      }
+    }
+  }
+
+  function extractDatesPair(dates: string[]): { open: string; close: string } {
+    let open = '';
+    let close = '';
+    for (const d of dates || []) {
+      const low = d.toLowerCase();
+      if (!open && (low.includes('apert') || low.includes('abrió') || low.includes('opened'))) {
+        open = d.replace(/^[^:]+:\s*/i, '').trim();
+      } else if (!close && (low.includes('cierre') || low.includes('venc') || low.includes('cerró') || low.includes('due'))) {
+        close = d.replace(/^[^:]+:\s*/i, '').trim();
+      }
+    }
+    if (!open && dates[0]) open = dates[0];
+    if (!close && dates[1]) close = dates[1];
+    return { open: open || 'Publicado en curso', close: close || 'Sin cierre especificado' };
+  }
+
+  function buildInstructionsCard(instructions: string, files: AulaActivityFile[]): HTMLElement | null {
+    const cleanText = instructions.trim();
+    const refFiles = files.filter((f) => !f.kind || f.kind === 'instruction');
+    if (!cleanText && refFiles.length === 0) return null;
+
+    const card = document.createElement('div');
+    card.className = 'act-card';
+
+    const title = document.createElement('h3');
+    title.className = 'act-card__eyebrow';
+    title.textContent = 'Comunicado e Instrucciones';
+    card.appendChild(title);
+
+    if (cleanText) {
+      const body = document.createElement('p');
+      body.className = 'act-instructions';
+      body.textContent = cleanText;
+      card.appendChild(body);
+    }
+
+    if (refFiles.length > 0) {
+      const subLabel = document.createElement('span');
+      subLabel.className = 'act-sublabel';
+      subLabel.textContent = 'Archivo guía adjunto';
+      card.appendChild(subLabel);
+
+      for (const f of refFiles) {
+        const fBox = document.createElement('div');
+        fBox.className = 'act-ref-file';
+
+        const top = document.createElement('div');
+        top.className = 'act-ref-file__top';
+        const ext = (f.name.split('.').pop() || 'PDF').toUpperCase().slice(0, 4);
+        const badge = document.createElement('div');
+        badge.className = 'act-file-badge';
+        badge.textContent = ext;
+
+        const meta = document.createElement('div');
+        meta.className = 'act-ref-file__meta';
+        const fname = document.createElement('strong');
+        fname.textContent = f.name;
+        const fdate = document.createElement('span');
+        fdate.textContent = f.date || 'Material del docente';
+        meta.appendChild(fname);
+        meta.appendChild(fdate);
+
+        top.appendChild(badge);
+        top.appendChild(meta);
+
+        const btns = document.createElement('div');
+        btns.className = 'act-ref-file__btns';
+
+        const prevBtn = document.createElement('button');
+        prevBtn.type = 'button';
+        prevBtn.className = 'act-btn act-btn--ghost';
+        prevBtn.textContent = 'Vista previa';
+        prevBtn.addEventListener('click', () => openFilePreview(f));
+
+        const dlBtn = document.createElement('button');
+        dlBtn.type = 'button';
+        dlBtn.className = 'act-btn act-btn--primary';
+        dlBtn.textContent = 'Descargar guía';
+        dlBtn.addEventListener('click', () => handleDownloadFile(f));
+
+        btns.appendChild(prevBtn);
+        btns.appendChild(dlBtn);
+
+        fBox.appendChild(top);
+        fBox.appendChild(btns);
+        card.appendChild(fBox);
+      }
+    }
+
+    return card;
+  }
+
+  function renderResourceView(data: AulaActivityPreviewResponse) {
+    if (!rootEl) return;
+    if (breadcrumbEl) breadcrumbEl.textContent = `${courseName.toUpperCase()} • RECURSO`;
+    if (topTitleEl) topTitleEl.textContent = data.title;
+
+    rootEl.innerHTML = '';
+    const files = data.files || [];
+    let selectedIdx = 0;
+
+    const hero = document.createElement('div');
+    hero.className = 'act-hero act-hero--resource';
+    const currentFile = files[selectedIdx];
+    const ext = currentFile ? (currentFile.name.split('.').pop() || 'PDF').toUpperCase().slice(0, 4) : 'DOC';
+
+    hero.innerHTML = `
+      <div class="act-hero__top">
+        <div class="act-hero__icon act-hero__icon--cyan">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </div>
+        <span class="act-badge act-badge--cyan">${ext}</span>
+      </div>
+      <span class="act-hero__kicker">${courseName}</span>
+      <h2 class="act-hero__title"></h2>
+      <div class="act-hero__toolbar">
+        <span class="act-chip-muted">${files.length} ${files.length === 1 ? 'archivo adjunto' : 'archivos adjuntos'}</span>
+        <button type="button" id="uax-res-dl-main" class="act-btn act-btn--primary">Descargar</button>
+      </div>
+    `;
+    const h2 = hero.querySelector('.act-hero__title');
+    if (h2) h2.textContent = data.title;
+    rootEl.appendChild(hero);
+
+    const viewerCard = document.createElement('div');
+    viewerCard.className = 'act-viewer-card';
+    viewerCard.innerHTML = `
+      <div class="act-viewer-bar">
+        <div class="act-zoom-group">
+          <button type="button" id="uax-zoom-out">−</button>
+          <span id="uax-zoom-lbl">100%</span>
+          <button type="button" id="uax-zoom-in">+</button>
+        </div>
+        <button type="button" id="uax-res-fullscreen" class="act-fs-btn">Ampliar ⤢</button>
+      </div>
+      <div id="uax-res-canvas" class="act-viewer-canvas">Cargando documento seguro desde Moodle...</div>
+    `;
+    rootEl.appendChild(viewerCard);
+
+    if (files.length > 1) {
+      const listCard = document.createElement('div');
+      listCard.className = 'act-card';
+      const head = document.createElement('h3');
+      head.className = 'act-card__eyebrow';
+      head.textContent = 'Todos los archivos del recurso';
+      listCard.appendChild(head);
+
+      files.forEach((f, idx) => {
+        const row = document.createElement('div');
+        row.className = 'act-file-row';
+        const info = document.createElement('div');
+        info.className = 'act-file-row__info';
+        const st = document.createElement('strong');
+        st.textContent = f.name;
+        info.appendChild(st);
+
+        const acts = document.createElement('div');
+        acts.className = 'act-file-row__btns';
+        const viewB = document.createElement('button');
+        viewB.type = 'button';
+        viewB.textContent = 'Ver';
+        viewB.addEventListener('click', () => {
+          selectedIdx = idx;
+          void renderSelectedPreview(f);
+        });
+        const dlB = document.createElement('button');
+        dlB.type = 'button';
+        dlB.textContent = '↓';
+        dlB.addEventListener('click', () => handleDownloadFile(f));
+        acts.appendChild(viewB);
+        acts.appendChild(dlB);
+
+        row.appendChild(info);
+        row.appendChild(acts);
+        listCard.appendChild(row);
+      });
+      rootEl.appendChild(listCard);
+    }
+
+    if (data.text && data.text !== 'Este recurso entrega un archivo directamente.') {
+      const textCard = document.createElement('div');
+      textCard.className = 'act-card';
+      const th = document.createElement('h3');
+      th.className = 'act-card__eyebrow';
+      th.textContent = 'Contenido del recurso';
+      const tp = document.createElement('p');
+      tp.className = 'act-instructions';
+      tp.textContent = data.text;
+      textCard.appendChild(th);
+      textCard.appendChild(tp);
+      rootEl.appendChild(textCard);
+    }
+
+    const renderSelectedPreview = async (targetFile?: AulaActivityFile, forceRedownload = false) => {
+      const canvas = document.getElementById('uax-res-canvas');
+      if (!canvas) return;
+      if (!targetFile) {
+        canvas.innerHTML = '';
+        const p = document.createElement('p');
+        p.className = 'act-instructions';
+        p.textContent = data.text || 'Recurso sin archivos adjuntos.';
+        canvas.appendChild(p);
+        return;
+      }
+
+      canvas.innerHTML = '<div class="act-loading">Verificando archivo en tu dispositivo...</div>';
+      try {
+        let devState = forceRedownload ? null : await checkDeviceFile(targetFile.name);
+        if (forceRedownload) {
+          devState = await downloadAndStoreDeviceFile(targetFile.url, targetFile.name);
+          window.dispatchEvent(
+            new CustomEvent('uax:toast', { detail: `${targetFile.name} actualizado en tu dispositivo ✓` })
+          );
+        }
+
+        canvas.innerHTML = '';
+        if (!devState || !devState.exists) {
+          const extBadge = (targetFile.name.split('.').pop() || 'DOC').toUpperCase().slice(0, 6);
+          const prompt = document.createElement('div');
+          prompt.className = 'act-dl-prompt';
+          prompt.innerHTML = `
+            <div class="act-dl-prompt__badge">${extBadge}</div>
+            <h4>¿Quieres descargar este archivo en tu dispositivo?</h4>
+            <p class="act-dl-prompt__name"></p>
+            <p class="act-dl-prompt__sub">Una vez descargado podrás visualizarlo, manipularlo con tus apps (PDF, Office, reproductor MP3) y compartirlo fácilmente.</p>
+            <button type="button" id="uax-res-dl-now" class="act-btn act-btn--primary">Descargar en el dispositivo</button>
+          `;
+          const nm = prompt.querySelector('.act-dl-prompt__name');
+          if (nm) nm.textContent = targetFile.name;
+          canvas.appendChild(prompt);
+
+          const mainDlBtn = document.getElementById('uax-res-dl-main') as HTMLButtonElement | null;
+          if (mainDlBtn) mainDlBtn.textContent = 'Descargar';
+
+          document.getElementById('uax-res-dl-now')?.addEventListener('click', async (ev) => {
+            const btn = ev.currentTarget as HTMLButtonElement;
+            btn.disabled = true;
+            btn.textContent = 'Descargando al dispositivo...';
+            const ok = await handleDownloadFile(targetFile);
+            if (ok) {
+              await renderSelectedPreview(targetFile, false);
+            } else {
+              btn.disabled = false;
+              btn.textContent = 'Reintentar descarga';
+            }
+          });
+          return;
+        }
+
+        const st = devState;
+        const mainDlBtn = document.getElementById('uax-res-dl-main') as HTMLButtonElement | null;
+        if (mainDlBtn) mainDlBtn.textContent = 'Visualizar';
+
+        const statusRow = document.createElement('div');
+        statusRow.className = 'act-dl-status-bar';
+        statusRow.innerHTML = `<span class="act-pill-dl-ok">Descargado en el dispositivo ✓</span><small>${formatBytesHuman(st.sizeBytes)}</small>`;
+        canvas.appendChild(statusRow);
+
+        canvas.appendChild(buildDownloadedInlinePreview(st, targetFile.name));
+
+        const actRow = document.createElement('div');
+        actRow.className = 'act-dl-actions';
+
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'act-btn act-btn--primary';
+        openBtn.textContent = 'Visualizar / Abrir';
+        openBtn.addEventListener('click', async () => {
+          try {
+            await openDeviceFile(st.filename, st.mimeType, st.blobUrl);
+          } catch (e) {
+            window.dispatchEvent(
+              new CustomEvent('uax:toast', {
+                detail: e instanceof Error ? e.message : 'No se pudo abrir el archivo',
+              })
+            );
+          }
+        });
+
+        const shareBtn = document.createElement('button');
+        shareBtn.type = 'button';
+        shareBtn.className = 'act-btn act-btn--ghost';
+        shareBtn.textContent = 'Compartir';
+        shareBtn.addEventListener('click', async () => {
+          try {
+            await shareDeviceFile(st.filename, st.mimeType, data.title || targetFile.name, st.blobUrl);
+          } catch (e) {
+            window.dispatchEvent(
+              new CustomEvent('uax:toast', {
+                detail: e instanceof Error ? e.message : 'No se pudo compartir',
+              })
+            );
+          }
+        });
+
+        const redlBtn = document.createElement('button');
+        redlBtn.type = 'button';
+        redlBtn.className = 'act-btn act-btn--ghost';
+        redlBtn.textContent = 'Actualizar';
+        redlBtn.addEventListener('click', () => void renderSelectedPreview(targetFile, true));
+
+        actRow.appendChild(openBtn);
+        actRow.appendChild(shareBtn);
+        actRow.appendChild(redlBtn);
+        canvas.appendChild(actRow);
+      } catch (err) {
+        canvas.innerHTML = '';
+        const errBox = document.createElement('div');
+        errBox.className = 'fp-note';
+        errBox.textContent = err instanceof Error ? err.message : 'No se pudo cargar el archivo.';
+        canvas.appendChild(errBox);
+      }
+    };
+
+    document.getElementById('uax-res-dl-main')?.addEventListener('click', async () => {
+      const f = files[selectedIdx];
+      if (!f) {
+        window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'No hay archivo descargable directo' }));
+        return;
+      }
+      const st = await checkDeviceFile(f.name);
+      if (st.exists) {
+        try {
+          await openDeviceFile(st.filename, st.mimeType, st.blobUrl);
+        } catch (e) {
+          window.dispatchEvent(
+            new CustomEvent('uax:toast', {
+              detail: e instanceof Error ? e.message : 'No se pudo abrir el archivo',
+            })
+          );
+        }
+      } else {
+        const ok = await handleDownloadFile(f);
+        if (ok) await renderSelectedPreview(f, false);
+      }
+    });
+
+    document.getElementById('uax-res-fullscreen')?.addEventListener('click', () => {
+      const f = files[selectedIdx];
+      if (f) openFilePreview(f);
+    });
+
+    const applyZoom = (delta: number) => {
+      currentZoom = Math.max(70, Math.min(180, currentZoom + delta));
+      const lbl = document.getElementById('uax-zoom-lbl');
+      const wrap = document.getElementById('uax-res-zoom-wrap');
+      if (lbl) lbl.textContent = `${currentZoom}%`;
+      if (wrap) wrap.style.transform = `scale(${currentZoom / 100})`;
+    };
+    document.getElementById('uax-zoom-out')?.addEventListener('click', () => applyZoom(-15));
+    document.getElementById('uax-zoom-in')?.addEventListener('click', () => applyZoom(15));
+
+    void renderSelectedPreview(files[0]);
+  }
+
+  function renderUploadView(
+    data: AulaActivityPreviewResponse,
+    statusLabel: string,
+    opts?: {
+      isEditMode?: boolean;
+      canRemove?: boolean;
+      gradeItem?: AulaCourseGradeItem | null;
+      radarItem?: AulaRadarItem | null;
+    }
+  ) {
+    if (!rootEl) return;
+    const assignment = data.assignment;
+    const existingFiles = (data.files || []).filter((f) => f.kind === 'submission');
+    const isEditMode = Boolean(opts?.isEditMode || existingFiles.length > 0);
+    const maxFilesLimit = typeof assignment?.maxfiles === 'number' ? assignment.maxfiles : 5;
+    const maxBytesLimit =
+      assignment?.maxbytes && assignment.maxbytes > 0 ? assignment.maxbytes : 10 * 1024 * 1024;
+    const maxMbLabel = Math.max(1, Math.round(maxBytesLimit / (1024 * 1024)));
+    const filetypes = (assignment?.filetypes || '').trim();
+    const pdfOnly = /^(\.pdf|pdf)$/i.test(filetypes);
+    const formatLabel = pdfOnly
+      ? 'Solo PDF'
+      : filetypes
+        ? filetypes
+        : 'PDF, Word, imágenes, código, ZIP';
+
+    if (breadcrumbEl) {
+      breadcrumbEl.textContent = `${courseName.toUpperCase()} • ${
+        isEditMode ? 'EDITAR ENTREGA' : 'SUBIR ENTREGA'
+      }`;
+    }
+    if (topTitleEl) topTitleEl.textContent = data.title;
+
+    rootEl.innerHTML = '';
+    const dates = extractDatesPair(assignment?.dates || []);
+    const selectedFiles: File[] = [];
+    const removedExisting = new Set<string>();
+    const blockedExts = new Set([
+      '.exe',
+      '.bat',
+      '.cmd',
+      '.com',
+      '.msi',
+      '.scr',
+      '.vbs',
+      '.ps1',
+      '.sh',
+      '.dll',
+    ]);
+    const getKeptCount = () => existingFiles.filter((f) => !removedExisting.has(f.name)).length;
+
+    const hero = document.createElement('div');
+    hero.className = 'act-hero act-hero--upload';
+    hero.innerHTML = `
+      <div class="act-hero__top">
+        <div class="act-hero__icon act-hero__icon--blue">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <span class="act-badge act-badge--slate">${statusLabel}</span>
+      </div>
+      <span class="act-hero__kicker">${courseName} • ${isEditMode ? 'EDICIÓN' : 'ENTREGA'}</span>
+      <h2 class="act-hero__title"></h2>
+      <div class="act-dates-grid">
+        <div class="act-date-box"><span>Apertura</span><strong></strong></div>
+        <div class="act-date-box"><span>Cierre</span><strong class="is-amber"></strong></div>
+      </div>
+    `;
+    const h2 = hero.querySelector('.act-hero__title');
+    if (h2) h2.textContent = data.title;
+    const dateStrongs = hero.querySelectorAll('.act-date-box strong');
+    if (dateStrongs[0]) dateStrongs[0].textContent = dates.open;
+    if (dateStrongs[1]) dateStrongs[1].textContent = dates.close;
+    rootEl.appendChild(hero);
+
+    const strip = document.createElement('div');
+    strip.className = 'act-status-strip';
+    strip.innerHTML = `<span>Estado de entrega</span><strong id="uax-up-state-txt">No se ha enviado nada aún</strong>`;
+    if (statusLabel && statusLabel !== 'Sin entrega') {
+      const sEl = strip.querySelector('strong');
+      if (sEl) sEl.textContent = statusLabel;
+    }
+    rootEl.appendChild(strip);
+
+    const instrCard = buildInstructionsCard(
+      assignment?.instructions || data.text || '',
+      data.files || []
+    );
+    if (instrCard) rootEl.appendChild(instrCard);
+
+    let existingCard: HTMLDivElement | null = null;
+    if (existingFiles.length > 0) {
+      existingCard = document.createElement('div');
+      existingCard.className = 'act-card act-existing-card';
+      const exHead = document.createElement('div');
+      exHead.className = 'act-upload-head';
+      exHead.innerHTML = `
+        <div>
+          <h3>Archivos ya subidos (se conservan)</h3>
+          <p class="act-edit-hint">Editar entrega mantiene tus archivos guardados arriba y agrega los nuevos que elijas abajo. Si deseas empezar en blanco, usa "Borrar entrega".</p>
+        </div>
+      `;
+      existingCard.appendChild(exHead);
+
+      const exList = document.createElement('div');
+      exList.className = 'act-up-files';
+      for (const ef of existingFiles) {
+        const row = document.createElement('div');
+        row.className = 'act-file-row';
+        const info = document.createElement('div');
+        info.className = 'act-file-row__info';
+        const st = document.createElement('strong');
+        st.textContent = ef.name;
+        const metaRow = document.createElement('div');
+        metaRow.className = 'act-existing-meta';
+        const pill = document.createElement('span');
+        pill.className = 'act-pill-saved';
+        pill.textContent = 'Guardado';
+        const sm = document.createElement('small');
+        sm.textContent = ef.date || 'Subido en Moodle';
+        metaRow.appendChild(pill);
+        metaRow.appendChild(sm);
+        info.appendChild(st);
+        info.appendChild(metaRow);
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.textContent = 'Quitar';
+        toggleBtn.addEventListener('click', () => {
+          if (removedExisting.has(ef.name)) {
+            removedExisting.delete(ef.name);
+            row.classList.remove('is-removing');
+            pill.className = 'act-pill-saved';
+            pill.textContent = 'Guardado';
+            toggleBtn.textContent = 'Quitar';
+          } else {
+            removedExisting.add(ef.name);
+            row.classList.add('is-removing');
+            pill.className = 'act-pill-remove';
+            pill.textContent = 'Se quitará';
+            toggleBtn.textContent = 'Conservar';
+          }
+          refreshPickedList();
+        });
+
+        row.appendChild(info);
+        row.appendChild(toggleBtn);
+        exList.appendChild(row);
+      }
+      existingCard.appendChild(exList);
+      rootEl.appendChild(existingCard);
+    }
+
+    const uploadCard = document.createElement('div');
+    uploadCard.className = 'act-card act-upload-card';
+    const acceptAttr = pdfOnly
+      ? '.pdf,application/pdf'
+      : '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.gif,.webp,.zip,.rar,.txt,.py';
+    uploadCard.innerHTML = `
+      <div class="act-upload-head">
+        <div>
+          <h3>${isEditMode ? 'Agregar archivos a tu entrega' : 'Subir archivo'}</h3>
+          <p>${formatLabel} • Máx. ${maxMbLabel} MB • ${
+            maxFilesLimit > 0 ? `Hasta ${maxFilesLimit} archivo(s)` : 'Sin límite fijo'
+          }</p>
+        </div>
+        <span id="uax-up-count" class="act-upload-count">${existingFiles.length} / ${
+          maxFilesLimit > 0 ? maxFilesLimit : '∞'
+        }</span>
+      </div>
+
+      <label class="act-dropzone" for="uax-act-file-input">
+        <input id="uax-act-file-input" type="file" accept="${acceptAttr}" multiple hidden />
+        <div class="act-dropzone__icon">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96ZM14 13v4h-4v-4H7l5-5 5 5h-3Z" />
+          </svg>
+        </div>
+        <strong>${pdfOnly ? 'Toca para elegir tu archivo PDF' : 'Toca para agregar archivos'}</strong>
+        <span>${
+          isEditMode
+            ? 'Se conservarán los archivos marcados arriba y se subirán estos'
+            : 'Se enviará directamente a Moodle UAC'
+        }</span>
+      </label>
+
+      <div id="uax-up-files-list" class="act-up-files"></div>
+
+      <div class="act-upload-btns">
+        <button type="button" id="uax-up-submit" class="act-btn act-btn--primary">${
+          isEditMode ? 'Guardar cambios en Moodle' : 'Enviar entrega'
+        }</button>
+        <button type="button" id="uax-up-reset" class="act-btn act-btn--ghost" hidden>Vaciar nuevos</button>
+      </div>
+    `;
+    rootEl.appendChild(uploadCard);
+
+    if (isEditMode || opts?.canRemove) {
+      const secondaryRow = document.createElement('div');
+      secondaryRow.className = 'act-actions-row';
+
+      if (isEditMode) {
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'act-btn act-btn--ghost';
+        cancelBtn.textContent = 'Cancelar / Volver';
+        cancelBtn.addEventListener('click', () => {
+          renderAssignmentReviewView(data, opts?.gradeItem, opts?.radarItem);
+        });
+        secondaryRow.appendChild(cancelBtn);
+      }
+
+      if (opts?.canRemove) {
+        const wipeBtn = document.createElement('button');
+        wipeBtn.type = 'button';
+        wipeBtn.className = 'act-btn act-btn--danger-outline';
+        wipeBtn.textContent = 'Borrar toda la entrega y subir desde cero';
+        let armedWipe = false;
+        wipeBtn.addEventListener('click', async () => {
+          if (!armedWipe) {
+            armedWipe = true;
+            wipeBtn.textContent = 'Confirmar borrado total';
+            return;
+          }
+          wipeBtn.disabled = true;
+          wipeBtn.textContent = 'Borrando entrega...';
+          try {
+            const prep = await prepareRemoveAulaAssignment(courseId, cmid);
+            await removeAulaAssignment(courseId, cmid, prep.ticket);
+            window.dispatchEvent(
+              new CustomEvent('uax:toast', {
+                detail: 'Entrega borrada en Moodle ✓ Ahora puedes subir desde cero',
+              })
+            );
+            forceUploadMode = true;
+            await loadActivityLive(true);
+          } catch (err) {
+            window.dispatchEvent(
+              new CustomEvent('uax:toast', {
+                detail: err instanceof Error ? err.message : 'No se pudo borrar la entrega',
+              })
+            );
+            armedWipe = false;
+            wipeBtn.disabled = false;
+            wipeBtn.textContent = 'Borrar toda la entrega y subir desde cero';
+          }
+        });
+        secondaryRow.appendChild(wipeBtn);
+      }
+
+      rootEl.appendChild(secondaryRow);
+    }
+
+    const fileInput = document.getElementById('uax-act-file-input') as HTMLInputElement | null;
+    const countEl = document.getElementById('uax-up-count');
+    const filesListEl = document.getElementById('uax-up-files-list');
+    const submitBtn = document.getElementById('uax-up-submit') as HTMLButtonElement | null;
+    const resetBtn = document.getElementById('uax-up-reset') as HTMLButtonElement | null;
+
+    const refreshPickedList = () => {
+      const keptCount = getKeptCount();
+      const totalSelected = keptCount + selectedFiles.length;
+      if (countEl) {
+        countEl.textContent = `${totalSelected} / ${maxFilesLimit > 0 ? maxFilesLimit : '∞'}`;
+      }
+      if (resetBtn) resetBtn.hidden = selectedFiles.length === 0;
+      if (!filesListEl) return;
+      filesListEl.innerHTML = '';
+
+      selectedFiles.forEach((f, idx) => {
+        const row = document.createElement('div');
+        row.className = 'act-file-row';
+        const info = document.createElement('div');
+        info.className = 'act-file-row__info';
+        const st = document.createElement('strong');
+        st.textContent = f.name;
+        const sm = document.createElement('small');
+        sm.textContent = `Nuevo • ${(f.size / 1024).toFixed(0)} KB`;
+        info.appendChild(st);
+        info.appendChild(sm);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.textContent = '✕';
+        delBtn.addEventListener('click', () => {
+          selectedFiles.splice(idx, 1);
+          refreshPickedList();
+        });
+
+        row.appendChild(info);
+        row.appendChild(delBtn);
+        filesListEl.appendChild(row);
+      });
+    };
+
+    refreshPickedList();
+
+    fileInput?.addEventListener('change', () => {
+      const incoming = Array.from(fileInput.files || []);
+      for (const f of incoming) {
+        const low = f.name.toLowerCase();
+        const dotIdx = low.lastIndexOf('.');
+        const ext = dotIdx >= 0 ? low.slice(dotIdx) : '';
+        if (blockedExts.has(ext)) {
+          window.dispatchEvent(
+            new CustomEvent('uax:toast', { detail: `${f.name}: formato no permitido por seguridad` })
+          );
+          continue;
+        }
+        if (pdfOnly && ext !== '.pdf') {
+          window.dispatchEvent(
+            new CustomEvent('uax:toast', { detail: `${f.name} debe ser .pdf` })
+          );
+          continue;
+        }
+        if (f.size > maxBytesLimit) {
+          window.dispatchEvent(
+            new CustomEvent('uax:toast', { detail: `${f.name} supera ${maxMbLabel} MB` })
+          );
+          continue;
+        }
+        const replacedIdx = selectedFiles.findIndex((x) => x.name === f.name);
+        if (replacedIdx >= 0) {
+          selectedFiles[replacedIdx] = f;
+          continue;
+        }
+        if (maxFilesLimit > 0 && getKeptCount() + selectedFiles.length >= maxFilesLimit) {
+          window.dispatchEvent(
+            new CustomEvent('uax:toast', {
+              detail: `Límite de ${maxFilesLimit} archivo(s). Quita uno de los guardados arriba o borra la entrega.`,
+            })
+          );
+          break;
+        }
+        selectedFiles.push(f);
+      }
+      fileInput.value = '';
+      refreshPickedList();
+    });
+
+    resetBtn?.addEventListener('click', () => {
+      selectedFiles.length = 0;
+      refreshPickedList();
+    });
+
+    submitBtn?.addEventListener('click', async () => {
+      const keptCount = getKeptCount();
+      const finalCount = keptCount + selectedFiles.length;
+      if (selectedFiles.length === 0 && removedExisting.size === 0) {
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', {
+            detail: isEditMode
+              ? 'Agrega un archivo nuevo o quita uno existente para guardar'
+              : 'Selecciona primero al menos un archivo',
+          })
+        );
+        return;
+      }
+      if (finalCount < 1) {
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', {
+            detail: "Para dejar la entrega vacía, usa el botón 'Borrar entrega'.",
+          })
+        );
+        return;
+      }
+      if (maxFilesLimit > 0 && finalCount > maxFilesLimit) {
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', {
+            detail: `Límite de ${maxFilesLimit} archivo(s). Quita uno de los guardados o nuevos.`,
+          })
+        );
+        return;
+      }
+
+      const defaultBtnTxt = isEditMode ? 'Guardar cambios en Moodle' : 'Enviar entrega';
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Preparando entrega en Moodle...';
+
+      try {
+        const prep = await prepareAulaAssignment(courseId, cmid);
+        submitBtn.textContent = isEditMode
+          ? 'Actualizando archivos en Moodle...'
+          : 'Subiendo entrega a Moodle...';
+        const encoded = await Promise.all(
+          selectedFiles.map(async (f) => ({
+            name: f.name,
+            data: await fileToBase64(f),
+            mime: f.type || undefined,
+          }))
+        );
+        const res = await submitAulaAssignment(courseId, cmid, prep.ticket, encoded, {
+          removeFiles: Array.from(removedExisting),
+        });
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', { detail: `${res.status || 'Entrega actualizada'} ✓` })
+        );
+        forceUploadMode = false;
+        await loadActivityLive(true);
+      } catch (err) {
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', {
+            detail: err instanceof Error ? err.message : 'Error enviando la entrega',
+          })
+        );
+        submitBtn.disabled = false;
+        submitBtn.textContent = defaultBtnTxt;
+      }
+    });
+  }
+
+  function renderAssignmentReviewView(
+    data: AulaActivityPreviewResponse,
+    gradeItem?: AulaCourseGradeItem | null,
+    radarItem?: AulaRadarItem | null
+  ) {
+    if (!rootEl) return;
+    if (breadcrumbEl) breadcrumbEl.textContent = `${courseName.toUpperCase()} • TAREA`;
+    if (topTitleEl) topTitleEl.textContent = data.title;
+
+    rootEl.innerHTML = '';
+    const assignment = data.assignment;
+    const submissionRows = assignment?.submission || [];
+    const feedbackRows = assignment?.feedback || [];
+    const files = data.files || [];
+
+    const findFact = (rows: Array<{ label: string; value: string }>, pattern: RegExp) =>
+      rows.find((r) => pattern.test(r.label))?.value || '';
+
+    const statusVal =
+      findFact(submissionRows, /estado de la entrega|submission status/i) ||
+      radarItem?.status ||
+      'Registrada';
+    const gradingVal = findFact(submissionRows, /estado de calificaci|grading status/i);
+    const gradeVal =
+      findFact(feedbackRows, /^calificaci|^grade/i) ||
+      (gradeItem?.grade && gradeItem.grade !== '-' ? gradeItem.grade : '') ||
+      radarItem?.grade ||
+      '';
+    const gradedBy = findFact(feedbackRows, /calificado por|graded by/i);
+    const gradedAt = findFact(feedbackRows, /calificado el|graded on/i);
+    const feedbackComment =
+      findFact(feedbackRows, /comentarios|feedback/i) || gradeItem?.feedback || '';
+
+    const isGraded = Boolean(gradeVal && gradeVal !== '-');
+    const isSubmitted = /enviado para calificar|submitted for grading/i.test(statusVal);
+    const dates = extractDatesPair(assignment?.dates || []);
+
+    const hero = document.createElement('div');
+    hero.className = `act-hero ${isGraded ? 'act-hero--rubric' : 'act-hero--reference'}`;
+    hero.innerHTML = `
+      <div class="act-hero__top">
+        <div class="act-hero__icon act-hero__icon--pink">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        </div>
+        <span class="act-badge ${isGraded || isSubmitted ? 'act-badge--green' : 'act-badge--amber'}">
+          ${isGraded ? `Calificado • ${gradeVal}` : isSubmitted ? 'Entregado ✓' : statusVal}
+        </span>
+      </div>
+      <span class="act-hero__kicker">${courseName}</span>
+      <h2 class="act-hero__title"></h2>
+      <div class="act-dates-grid">
+        <div class="act-date-box"><span>Apertura</span><strong></strong></div>
+        <div class="act-date-box"><span>Cierre</span><strong></strong></div>
+      </div>
+    `;
+    const h2 = hero.querySelector('.act-hero__title');
+    if (h2) h2.textContent = data.title;
+    const dateStrongs = hero.querySelectorAll('.act-date-box strong');
+    if (dateStrongs[0]) dateStrongs[0].textContent = dates.open;
+    if (dateStrongs[1]) dateStrongs[1].textContent = dates.close;
+    rootEl.appendChild(hero);
+
+    if (isGraded || gradedBy || feedbackComment || files.some((f) => f.kind === 'feedback')) {
+      const gradeCard = document.createElement('div');
+      gradeCard.className = 'act-card';
+      gradeCard.innerHTML = `
+        <div class="act-grade-head">
+          <div>
+            <span class="act-card__eyebrow">Resultado Final</span>
+            <h3>Calificación del Docente</h3>
+          </div>
+          <div class="act-grade-box">
+            <strong></strong>
+            <span>/ ${gradeItem?.grademax ?? 20}</span>
+          </div>
+        </div>
+      `;
+      const gStrong = gradeCard.querySelector('.act-grade-box strong');
+      if (gStrong) gStrong.textContent = gradeVal || '—';
+
+      if (gradedBy || gradedAt) {
+        const grader = document.createElement('div');
+        grader.className = 'act-grader-box';
+        const avatar = document.createElement('div');
+        avatar.className = 'act-grader-avatar';
+        avatar.textContent = initialsFromName(gradedBy || 'Docente');
+        const info = document.createElement('div');
+        info.className = 'act-grader-info';
+        const lbl = document.createElement('span');
+        lbl.textContent = 'Calificado por';
+        const nm = document.createElement('strong');
+        nm.textContent = gradedBy || 'Docente del curso';
+        info.appendChild(lbl);
+        info.appendChild(nm);
+        if (gradedAt) {
+          const dt = document.createElement('small');
+          dt.textContent = gradedAt;
+          info.appendChild(dt);
+        }
+        grader.appendChild(avatar);
+        grader.appendChild(info);
+        gradeCard.appendChild(grader);
+      }
+
+      if (feedbackComment) {
+        const fb = document.createElement('p');
+        fb.className = 'act-instructions';
+        fb.textContent = feedbackComment;
+        gradeCard.appendChild(fb);
+      }
+
+      for (const ff of files.filter((f) => f.kind === 'feedback')) {
+        const row = document.createElement('div');
+        row.className = 'act-file-row';
+        const info = document.createElement('div');
+        info.className = 'act-file-row__info';
+        const st = document.createElement('strong');
+        st.textContent = ff.name;
+        const sm = document.createElement('small');
+        sm.textContent = 'Archivo de retroalimentación';
+        info.appendChild(st);
+        info.appendChild(sm);
+        const dlBtn = document.createElement('button');
+        dlBtn.type = 'button';
+        dlBtn.textContent = '↓';
+        dlBtn.addEventListener('click', () => handleDownloadFile(ff));
+        row.appendChild(info);
+        row.appendChild(dlBtn);
+        gradeCard.appendChild(row);
+      }
+
+      rootEl.appendChild(gradeCard);
+    }
+
+    const instrCard = buildInstructionsCard(assignment?.instructions || data.text || '', files);
+    if (instrCard) rootEl.appendChild(instrCard);
+
+    const statusCard = document.createElement('div');
+    statusCard.className = 'act-card act-table-card';
+    statusCard.innerHTML = `
+      <div class="act-table-head">
+        <h3>Estado de la entrega</h3>
+        <span class="${isSubmitted || isGraded ? 'is-ok' : ''}">${isGraded ? 'Calificado' : statusVal}</span>
+      </div>
+    `;
+
+    const listDiv = document.createElement('div');
+    listDiv.className = 'act-divide-list';
+    for (const r of submissionRows) {
+      if (!r.value) continue;
+      const row = document.createElement('div');
+      row.className = 'act-divide-row';
+      const k = document.createElement('span');
+      k.textContent = r.label;
+      const v = document.createElement('strong');
+      if (/enviado para calificar|calificado/i.test(r.value)) v.className = 'is-ok';
+      v.textContent = r.value;
+      row.appendChild(k);
+      row.appendChild(v);
+      listDiv.appendChild(row);
+    }
+    if (gradingVal && !submissionRows.some((r) => /calificaci/i.test(r.label))) {
+      const row = document.createElement('div');
+      row.className = 'act-divide-row';
+      const k = document.createElement('span');
+      k.textContent = 'Estado de calificación';
+      const v = document.createElement('strong');
+      v.textContent = gradingVal;
+      row.appendChild(k);
+      row.appendChild(v);
+      listDiv.appendChild(row);
+    }
+
+    const submittedFiles = files.filter((f) => f.kind === 'submission');
+    if (submittedFiles.length > 0) {
+      const filesWrap = document.createElement('div');
+      filesWrap.className = 'act-sub-files';
+      const flbl = document.createElement('span');
+      flbl.className = 'act-sublabel';
+      flbl.textContent = 'Archivos enviados por ti';
+      filesWrap.appendChild(flbl);
+
+      for (const sf of submittedFiles) {
+        const row = document.createElement('div');
+        row.className = 'act-file-row';
+        const info = document.createElement('div');
+        info.className = 'act-file-row__info';
+        const st = document.createElement('strong');
+        st.textContent = sf.name;
+        const sm = document.createElement('small');
+        sm.textContent = sf.date || 'Archivo enviado en Moodle';
+        info.appendChild(st);
+        info.appendChild(sm);
+
+        const acts = document.createElement('div');
+        acts.className = 'act-file-row__btns';
+        const viewB = document.createElement('button');
+        viewB.type = 'button';
+        viewB.textContent = 'Ver';
+        viewB.addEventListener('click', () => openFilePreview(sf));
+        const dlB = document.createElement('button');
+        dlB.type = 'button';
+        dlB.textContent = '↓';
+        dlB.addEventListener('click', () => handleDownloadFile(sf));
+        acts.appendChild(viewB);
+        acts.appendChild(dlB);
+
+        row.appendChild(info);
+        row.appendChild(acts);
+        filesWrap.appendChild(row);
+      }
+
+      listDiv.appendChild(filesWrap);
+    }
+
+    statusCard.appendChild(listDiv);
+    rootEl.appendChild(statusCard);
+
+    const actions = assignment?.moodle_actions || [];
+    const canEdit = Boolean(assignment?.can_edit) || actions.some((a) => /agregar|editar/i.test(a));
+    const canRemove =
+      Boolean(assignment?.can_remove) ||
+      actions.some((a) => /borrar/i.test(a)) ||
+      (isSubmitted && canEdit && !isGraded && submittedFiles.length > 0);
+
+    if (canEdit || canRemove) {
+      const actionBar = document.createElement('div');
+      actionBar.className = 'act-actions-row';
+
+      if (canEdit) {
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'act-btn act-btn--primary';
+        editBtn.textContent =
+          submittedFiles.length > 0 ? 'Editar entrega (agregar / cambiar)' : 'Subir archivo';
+        editBtn.addEventListener('click', () => {
+          renderUploadView(data, statusVal, {
+            isEditMode: submittedFiles.length > 0,
+            canRemove,
+            gradeItem,
+            radarItem,
+          });
+        });
+        actionBar.appendChild(editBtn);
+      }
+
+      if (canRemove) {
+        const remBtn = document.createElement('button');
+        remBtn.type = 'button';
+        remBtn.className = 'act-btn act-btn--danger';
+        remBtn.textContent = 'Borrar entrega (empezar de cero)';
+        let armed = false;
+        remBtn.addEventListener('click', async () => {
+          if (!armed) {
+            armed = true;
+            remBtn.textContent = 'Confirmar borrado total';
+            return;
+          }
+          remBtn.disabled = true;
+          remBtn.textContent = 'Borrando entrega...';
+          try {
+            const prep = await prepareRemoveAulaAssignment(courseId, cmid);
+            await removeAulaAssignment(courseId, cmid, prep.ticket);
+            window.dispatchEvent(
+              new CustomEvent('uax:toast', {
+                detail: 'Entrega borrada en Moodle ✓ Ahora puedes subir desde cero',
+              })
+            );
+            forceUploadMode = true;
+            await loadActivityLive(true);
+          } catch (err) {
+            window.dispatchEvent(
+              new CustomEvent('uax:toast', {
+                detail: err instanceof Error ? err.message : 'No se pudo borrar la entrega',
+              })
+            );
+            armed = false;
+            remBtn.disabled = false;
+            remBtn.textContent = 'Borrar entrega (empezar de cero)';
+          }
+        });
+        actionBar.appendChild(remBtn);
+      }
+
+      rootEl.appendChild(actionBar);
+    } else if (!isSubmitted && !isGraded && radarItem?.state === 'closed_overdue') {
+      const watchCard = document.createElement('div');
+      watchCard.className = 'act-card';
+      watchCard.innerHTML = `
+        <h3 class="act-card__eyebrow">Entrega vencida · Reopen Watcher</h3>
+        <p class="act-instructions">Si el docente vuelve a habilitar la entrega, el servidor puede enviar tu PDF automáticamente.</p>
+        <label class="act-dropzone" for="uax-watch-file-input">
+          <input id="uax-watch-file-input" type="file" accept=".pdf,application/pdf" hidden />
+          <strong id="uax-watch-file-lbl">Toca para adjuntar tu PDF (máx. 10 MB)</strong>
+        </label>
+        <label class="act-watch-check">
+          <input id="uax-watch-consent" type="checkbox" />
+          <span>Autorizo el envío automático al reabrirse</span>
+        </label>
+        <button type="button" id="uax-watch-start" class="act-btn act-btn--primary">Vigilar reapertura (12h)</button>
+      `;
+      rootEl.appendChild(watchCard);
+
+      let watchFile: File | null = null;
+      const wInput = document.getElementById('uax-watch-file-input') as HTMLInputElement | null;
+      const wLbl = document.getElementById('uax-watch-file-lbl');
+      const wCheck = document.getElementById('uax-watch-consent') as HTMLInputElement | null;
+      const wBtn = document.getElementById('uax-watch-start') as HTMLButtonElement | null;
+
+      wInput?.addEventListener('change', () => {
+        watchFile = wInput.files?.[0] ?? null;
+        if (watchFile && wLbl) wLbl.textContent = `${watchFile.name} (${(watchFile.size / 1024).toFixed(0)} KB)`;
+      });
+
+      wBtn?.addEventListener('click', async () => {
+        if (!watchFile || !watchFile.name.toLowerCase().endsWith('.pdf')) {
+          window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Adjunta un PDF válido' }));
+          return;
+        }
+        if (!wCheck?.checked) {
+          window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Marca la autorización primero' }));
+          return;
+        }
+        wBtn.disabled = true;
+        wBtn.textContent = 'Activando vigilancia...';
+        try {
+          const b64 = await fileToBase64(watchFile);
+          await createAulaWatch({
+            course_id: courseId,
+            activity_id: cmid,
+            files: [{ name: watchFile.name, data: b64 }],
+            confirmed: true,
+          });
+          window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Vigilancia activada por 12 horas ✓' }));
+          wBtn.textContent = 'Vigilancia activa ✓';
+        } catch (err) {
+          wBtn.disabled = false;
+          wBtn.textContent = 'Vigilar reapertura (12h)';
+          window.dispatchEvent(
+            new CustomEvent('uax:toast', { detail: err instanceof Error ? err.message : 'Error activando vigilancia' })
+          );
+        }
+      });
+    }
+  }
+
+  function renderGenericActivityView(
+    data: AulaActivityPreviewResponse,
+    gradeItem?: AulaCourseGradeItem | null
+  ) {
+    if (!rootEl) return;
+    const typeLabel =
+      data.type === 'quiz'
+        ? 'CUESTIONARIO'
+        : data.type === 'forum'
+          ? 'FORO'
+          : data.type === 'googlemeet'
+            ? 'VIDEOCONFERENCIA'
+            : data.type === 'url'
+              ? 'ENLACE'
+              : 'ACTIVIDAD';
+    if (breadcrumbEl) breadcrumbEl.textContent = `${courseName.toUpperCase()} • ${typeLabel}`;
+    if (topTitleEl) topTitleEl.textContent = data.title;
+
+    rootEl.innerHTML = '';
+
+    const hero = document.createElement('div');
+    hero.className = 'act-hero act-hero--reference';
+    const gradeVal = gradeItem?.grade && gradeItem.grade !== '-' ? gradeItem.grade : '';
+    hero.innerHTML = `
+      <div class="act-hero__top">
+        <div class="act-hero__icon act-hero__icon--purple">${
+          data.type === 'quiz' ? '✓' : data.type === 'forum' ? '💬' : data.type === 'googlemeet' ? '📹' : '🔗'
+        }</div>
+        <span class="act-badge ${gradeVal ? 'act-badge--green' : 'act-badge--slate'}">
+          ${gradeVal ? `Nota • ${gradeVal}` : typeLabel}
+        </span>
+      </div>
+      <span class="act-hero__kicker">${courseName}</span>
+      <h2 class="act-hero__title"></h2>
+    `;
+    const h2 = hero.querySelector('.act-hero__title');
+    if (h2) h2.textContent = data.title;
+    rootEl.appendChild(hero);
+
+    const card = document.createElement('div');
+    card.className = 'act-card';
+    const th = document.createElement('h3');
+    th.className = 'act-card__eyebrow';
+    th.textContent = 'Detalle en tiempo real';
+    const tp = document.createElement('p');
+    tp.className = 'act-instructions';
+    tp.textContent = data.text || 'Consulta o participa en esta actividad directamente desde el campus oficial.';
+    card.appendChild(th);
+    card.appendChild(tp);
+
+    for (const f of data.files || []) {
+      const row = document.createElement('div');
+      row.className = 'act-file-row';
+      const info = document.createElement('div');
+      info.className = 'act-file-row__info';
+      const st = document.createElement('strong');
+      st.textContent = f.name;
+      info.appendChild(st);
+      const dlB = document.createElement('button');
+      dlB.type = 'button';
+      dlB.textContent = '↓';
+      dlB.addEventListener('click', () => handleDownloadFile(f));
+      row.appendChild(info);
+      row.appendChild(dlB);
+      card.appendChild(row);
+    }
+
+    rootEl.appendChild(card);
+
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'act-btn act-btn--primary';
+    openBtn.textContent = 'Abrir en Campus Oficial (Autologin)';
+    openBtn.addEventListener('click', async () => {
+      openBtn.disabled = true;
+      openBtn.textContent = 'Generando acceso automático...';
+      try {
+        const res = await getAulaAutologin(data.original);
+        const target = res.autologinUrl || data.original;
+        window.open(target, '_blank');
+      } catch {
+        window.open(data.original, '_blank');
+      } finally {
+        openBtn.disabled = false;
+        openBtn.textContent = 'Abrir en Campus Oficial (Autologin)';
+      }
+    });
+    rootEl.appendChild(openBtn);
+  }
+
+  async function loadActivityLive(forceRefresh = false) {
+    if (!rootEl) return;
+    if (!courseId || !cmid) {
+      rootEl.innerHTML = '<div class="act-loading">Falta especificar el curso o actividad.</div>';
+      return;
+    }
+
+    if (!(await isAuthenticated())) {
+      rootEl.innerHTML = '<div class="act-loading">Inicia sesión con tu cuenta UAX para ver el detalle en vivo.</div>';
+      return;
+    }
+
+    const setLoading = (show: boolean, text?: string) =>
+      window.dispatchEvent(new CustomEvent('uax:loading', { detail: { show, text } }));
+    const hasActCache = await hasCachedKey(`aula:activity:${courseId}:${cmid}`);
+    if (forceRefresh || !hasActCache) {
+      setLoading(true, 'Cargando detalle de la actividad...');
+    }
+
+    if (refreshBtn) refreshBtn.classList.add('is-spinning');
+
+    try {
+      const [actRes, gradesRes, radarRes] = await Promise.allSettled([
+        getAulaActivityPreview(courseId, cmid, forceRefresh),
+        getAulaCourseGrades(courseId, false),
+        getAulaRadar({ refresh: false }),
+      ]);
+
+      if (actRes.status !== 'fulfilled') {
+        throw actRes.reason;
+      }
+
+      const data = actRes.value.data;
+      const gradeItems = gradesRes.status === 'fulfilled' ? gradesRes.value.data.items || [] : [];
+      const matchingGrade =
+        gradeItems.find((g) => g.name.trim().toLowerCase() === data.title.trim().toLowerCase()) ||
+        gradeItems.find((g) => g.name.toLowerCase().includes(data.title.toLowerCase().slice(0, 18))) ||
+        null;
+      const radarItem =
+        radarRes.status === 'fulfilled'
+          ? (radarRes.value.data.items || []).find((i) => Number(i.activity_id) === cmid) || null
+          : null;
+
+      if (data.type === 'assign') {
+        const assignment = data.assignment;
+        const hasSubmissionFiles = (assignment?.files || []).some((f) => f.kind === 'submission');
+        const statusRow = (assignment?.submission || []).find((r) =>
+          /estado de la entrega|submission status/i.test(r.label)
+        )?.value || '';
+        const isAlreadySubmitted =
+          radarItem?.state === 'submitted' || /enviado para calificar|submitted/i.test(statusRow);
+        const noSubmissionYet =
+          !isAlreadySubmitted &&
+          !hasSubmissionFiles &&
+          (/no se han realizado|no submissions|borrador|draft/i.test(statusRow) || !statusRow) &&
+          assignment?.moodle_actions?.some((a) => /agregar|editar/i.test(a));
+
+        if (forceUploadMode || noSubmissionYet) {
+          renderUploadView(data, statusRow || 'No entregado', {
+            isEditMode: hasSubmissionFiles,
+            canRemove: Boolean(assignment?.can_remove),
+            gradeItem: matchingGrade,
+            radarItem,
+          });
+        } else {
+          renderAssignmentReviewView(data, matchingGrade, radarItem);
+        }
+      } else if (['resource', 'folder', 'page', 'book'].includes(data.type)) {
+        renderResourceView(data);
+      } else {
+        renderGenericActivityView(data, matchingGrade);
+      }
+    } catch (err) {
+      rootEl.innerHTML = '';
+      const errBox = document.createElement('div');
+      errBox.className = 'act-card';
+      errBox.textContent = err instanceof Error ? err.message : 'No se pudo cargar la actividad.';
+      rootEl.appendChild(errBox);
+    } finally {
+      setLoading(false);
+      if (refreshBtn) refreshBtn.classList.remove('is-spinning');
+    }
+  }
+
+  document.getElementById('uax-act-refresh')?.addEventListener('click', () => loadActivityLive(true));
+  document.getElementById('uax-fp-close')?.addEventListener('click', () => fpModal?.classList.remove('is-open'));
+  document.getElementById('uax-fp-dismiss')?.addEventListener('click', () => fpModal?.classList.remove('is-open'));
+  fpModal?.addEventListener('click', (e) => {
+    if (e.target === fpModal) fpModal.classList.remove('is-open');
+  });
+  fpDownloadBtn?.addEventListener('click', async () => {
+    if (!activePreviewUrl) return;
+    const f = { name: activePreviewName, url: activePreviewUrl };
+    if (activeDeviceState?.exists) {
+      try {
+        await openDeviceFile(
+          activeDeviceState.filename,
+          activeDeviceState.mimeType,
+          activeDeviceState.blobUrl
+        );
+      } catch (err) {
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', {
+            detail: err instanceof Error ? err.message : 'No se pudo abrir el archivo',
+          })
+        );
+      }
+    } else if (fpDownloadBtn) {
+      fpDownloadBtn.disabled = true;
+      fpDownloadBtn.textContent = 'Descargando...';
+      const ok = await handleDownloadFile(f);
+      if (ok) {
+        await renderPreviewModalState(f);
+      } else {
+        fpDownloadBtn.disabled = false;
+        fpDownloadBtn.textContent = 'Descargar en el dispositivo';
+      }
+    }
+  });
+
+  fpShareBtn?.addEventListener('click', async () => {
+    if (!activeDeviceState?.exists) return;
+    try {
+      await shareDeviceFile(
+        activeDeviceState.filename,
+        activeDeviceState.mimeType,
+        activePreviewName,
+        activeDeviceState.blobUrl
+      );
+    } catch (err) {
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: err instanceof Error ? err.message : 'No se pudo compartir',
+        })
+      );
+    }
+  });
+
+  if (hintType === 'resource' && breadcrumbEl) {
+    breadcrumbEl.textContent = `${courseName.toUpperCase()} • RECURSO`;
+  }
+
+  loadActivityLive(false);
+</script>
+
+<style>
+  .act-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-bottom: 16px;
+  }
+
+  .act-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 0;
+    background: rgba(9, 14, 28, 0.92);
+    backdrop-filter: blur(12px);
+  }
+
+  .act-topbar__left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .act-topbar__back,
+  .act-refresh-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    background: #131b31;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #e2e8f0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .act-refresh-btn {
+    color: #60a5fa;
+  }
+
+  .act-refresh-btn.is-spinning svg {
+    animation: spin 0.9s linear infinite;
+  }
+
+  .act-topbar__titles {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .act-topbar__eyebrow {
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #22d3ee;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .act-topbar__name {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .act-root {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  :global(.act-loading) {
+    padding: 26px 16px;
+    border-radius: 18px;
+    background: #111827;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #94a3b8;
+    font-size: 0.82rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    text-align: center;
+  }
+
+  :global(.act-spinner) {
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    border: 2.5px solid rgba(96, 165, 250, 0.25);
+    border-top-color: #60a5fa;
+    animation: spin 0.8s linear infinite;
+  }
+
+  :global(.act-hero) {
+    border-radius: 22px;
+    padding: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background-color: #111827;
+  }
+
+  :global(.act-hero--resource) {
+    background-image:
+      radial-gradient(circle at top right, rgba(6, 182, 212, 0.16), transparent 55%),
+      radial-gradient(circle at bottom left, rgba(37, 99, 235, 0.14), transparent 50%);
+  }
+
+  :global(.act-hero--rubric) {
+    background-image:
+      radial-gradient(circle at top right, rgba(236, 72, 153, 0.16), transparent 55%),
+      radial-gradient(circle at bottom left, rgba(16, 185, 129, 0.14), transparent 50%);
+  }
+
+  :global(.act-hero--reference) {
+    background-image:
+      radial-gradient(circle at top right, rgba(245, 158, 11, 0.16), transparent 55%),
+      radial-gradient(circle at bottom left, rgba(59, 130, 246, 0.16), transparent 50%);
+  }
+
+  :global(.act-hero--upload) {
+    background-image:
+      radial-gradient(circle at top right, rgba(59, 130, 246, 0.18), transparent 55%),
+      radial-gradient(circle at bottom left, rgba(236, 72, 153, 0.12), transparent 50%);
+  }
+
+  :global(.act-hero__top) {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  :global(.act-hero__icon) {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+  }
+
+  :global(.act-hero__icon--cyan) { background: rgba(6, 182, 212, 0.16); border: 1px solid rgba(6, 182, 212, 0.35); }
+  :global(.act-hero__icon--pink) { background: rgba(236, 72, 153, 0.16); border: 1px solid rgba(236, 72, 153, 0.35); }
+  :global(.act-hero__icon--blue) { background: rgba(59, 130, 246, 0.16); border: 1px solid rgba(59, 130, 246, 0.35); }
+  :global(.act-hero__icon--purple) { background: rgba(168, 85, 247, 0.16); border: 1px solid rgba(168, 85, 247, 0.35); }
+
+  :global(.act-badge) {
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+  }
+
+  :global(.act-badge--cyan) { background: rgba(6, 182, 212, 0.16); color: #67e8f9; border: 1px solid rgba(6, 182, 212, 0.35); }
+  :global(.act-badge--green) { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+  :global(.act-badge--amber) { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+  :global(.act-badge--slate) { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
+
+  :global(.act-hero__kicker) {
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    color: #93c5fd;
+    text-transform: uppercase;
+  }
+
+  :global(.act-hero__title) {
+    font-size: 1.08rem;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.3;
+  }
+
+  :global(.act-hero__toolbar) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  :global(.act-chip-muted) {
+    font-size: 0.74rem;
+    color: #94a3b8;
+  }
+
+  :global(.act-dates-grid) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  :global(.act-date-box) {
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: rgba(11, 16, 29, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  :global(.act-date-box span) {
+    font-size: 0.64rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #94a3b8;
+  }
+
+  :global(.act-date-box strong) {
+    font-size: 0.76rem;
+    color: #f8fafc;
+  }
+
+  :global(.act-date-box strong.is-amber) {
+    color: #fcd34d;
+  }
+
+  :global(.act-status-strip) {
+    padding: 12px 15px;
+    border-radius: 14px;
+    background: #111827;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.78rem;
+  }
+
+  :global(.act-status-strip span) { color: #94a3b8; }
+  :global(.act-status-strip strong) { color: #f8fafc; }
+
+  :global(.act-card) {
+    padding: 16px;
+    border-radius: 20px;
+    background: #111827;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+
+  :global(.act-card__eyebrow) {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #cbd5e1;
+  }
+
+  :global(.act-sublabel) {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #94a3b8;
+  }
+
+  :global(.act-instructions) {
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: #cbd5e1;
+    white-space: pre-line;
+  }
+
+  :global(.act-ref-file) {
+    padding: 12px;
+    border-radius: 14px;
+    background: #0b101d;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  :global(.act-ref-file__top) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  :global(.act-file-badge) {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: #1e293b;
+    color: #e2e8f0;
+    font-size: 0.65rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  :global(.act-ref-file__meta) {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  :global(.act-ref-file__meta strong) {
+    font-size: 0.8rem;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :global(.act-ref-file__meta span) {
+    font-size: 0.68rem;
+    color: #94a3b8;
+  }
+
+  :global(.act-ref-file__btns) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  :global(.act-grade-head) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  :global(.act-grade-head h3) {
+    font-size: 0.92rem;
+    color: #ffffff;
+  }
+
+  :global(.act-grade-box) {
+    padding: 6px 12px;
+    border-radius: 12px;
+    background: #0b101d;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  :global(.act-grade-box strong) {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #34d399;
+  }
+
+  :global(.act-grade-box span) {
+    font-size: 0.72rem;
+    color: #94a3b8;
+  }
+
+  :global(.act-grader-box) {
+    padding: 11px;
+    border-radius: 14px;
+    background: #0b101d;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  :global(.act-grader-avatar) {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #1e293b;
+    color: #e2e8f0;
+    font-size: 0.74rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  :global(.act-grader-info) {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  :global(.act-grader-info span) { font-size: 0.62rem; text-transform: uppercase; color: #94a3b8; }
+  :global(.act-grader-info strong) { font-size: 0.78rem; color: #f8fafc; }
+  :global(.act-grader-info small) { font-size: 0.68rem; color: #64748b; }
+
+  :global(.act-table-card) {
+    padding: 0;
+    gap: 0;
+    overflow: hidden;
+  }
+
+  :global(.act-table-head) {
+    padding: 13px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  :global(.act-table-head h3) {
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #cbd5e1;
+  }
+
+  :global(.act-table-head span) {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #94a3b8;
+  }
+
+  :global(.act-table-head span.is-ok) {
+    color: #34d399;
+  }
+
+  :global(.act-divide-list) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  :global(.act-divide-row) {
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  :global(.act-divide-row span) { font-size: 0.72rem; color: #94a3b8; }
+  :global(.act-divide-row strong) { font-size: 0.8rem; color: #e2e8f0; }
+  :global(.act-divide-row strong.is-ok) { color: #34d399; }
+
+  :global(.act-sub-files) {
+    padding: 13px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  :global(.act-file-row) {
+    padding: 10px 12px;
+    border-radius: 13px;
+    background: #0b101d;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  :global(.act-file-row__info) {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  :global(.act-file-row__info strong) {
+    font-size: 0.78rem;
+    color: #f8fafc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :global(.act-file-row__info small) {
+    font-size: 0.68rem;
+    color: #94a3b8;
+  }
+
+  :global(.act-file-row__btns) {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  :global(.act-file-row button) {
+    padding: 5px 10px;
+    border-radius: 9px;
+    background: #131b2e;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #e2e8f0;
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  :global(.act-upload-head) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  :global(.act-upload-head h3) { font-size: 0.92rem; color: #ffffff; }
+  :global(.act-upload-head p) { font-size: 0.72rem; color: #94a3b8; }
+  :global(.act-upload-count) { font-size: 0.74rem; font-weight: 700; color: #94a3b8; }
+
+  :global(.act-dropzone) {
+    border: 2px dashed rgba(100, 116, 139, 0.6);
+    border-radius: 16px;
+    padding: 22px 14px;
+    background: #0b101d;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 5px;
+    cursor: pointer;
+  }
+
+  :global(.act-dropzone__icon) {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: #131b2e;
+    color: #60a5fa;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    margin-bottom: 4px;
+  }
+
+  :global(.act-dropzone strong) { font-size: 0.82rem; color: #f8fafc; }
+  :global(.act-dropzone span) { font-size: 0.72rem; color: #94a3b8; }
+
+  :global(.act-up-files) {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  :global(.act-upload-btns),
+  :global(.act-actions-row) {
+    display: flex;
+    gap: 10px;
+  }
+
+  :global(.act-btn) {
+    flex: 1;
+    height: 42px;
+    padding: 0 14px;
+    border-radius: 13px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  :global(.act-btn--primary) { background: #2563eb; color: #ffffff; }
+  :global(.act-btn--ghost) { background: #0b101d; border: 1px solid rgba(255, 255, 255, 0.14); color: #cbd5e1; }
+  :global(.act-btn--danger) { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.32); color: #fca5a5; }
+  :global(.act-btn--danger-outline) { background: transparent; border: 1px dashed rgba(239, 68, 68, 0.48); color: #fca5a5; }
+  :global(.act-btn:disabled) { opacity: 0.6; }
+
+  :global(.act-existing-card) {
+    border-color: rgba(16, 185, 129, 0.28);
+  }
+
+  :global(.act-edit-hint) {
+    margin-top: 4px;
+    font-size: 0.72rem;
+    line-height: 1.4;
+    color: #94a3b8;
+  }
+
+  :global(.act-existing-meta) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  :global(.act-file-row.is-removing) {
+    border-color: rgba(239, 68, 68, 0.4);
+    background: rgba(239, 68, 68, 0.08);
+    opacity: 0.85;
+  }
+
+  :global(.act-file-row.is-removing .act-file-row__info strong) {
+    text-decoration: line-through;
+    color: #fca5a5;
+  }
+
+  :global(.act-pill-saved) {
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.62rem;
+    font-weight: 800;
+    background: rgba(16, 185, 129, 0.16);
+    color: #34d399;
+  }
+
+  :global(.act-pill-remove) {
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.62rem;
+    font-weight: 800;
+    background: rgba(239, 68, 68, 0.18);
+    color: #fca5a5;
+  }
+
+  :global(.act-viewer-card) {
+    border-radius: 20px;
+    background: #111827;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+  }
+
+  :global(.act-viewer-bar) {
+    padding: 10px 14px;
+    background: #0d1424;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  :global(.act-zoom-group) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.76rem;
+    color: #cbd5e1;
+  }
+
+  :global(.act-zoom-group button),
+  :global(.act-fs-btn) {
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: #162038;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #e2e8f0;
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  :global(.act-fs-btn) { color: #22d3ee; }
+
+  :global(.act-viewer-canvas) {
+    padding: 12px;
+    background: #090e1a;
+    overflow: auto;
+    min-height: 220px;
+  }
+
+  :global(.act-zoom-wrap) {
+    transform-origin: top center;
+    transition: transform 0.2s ease;
+  }
+
+  :global(.act-watch-check) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.76rem;
+    color: #cbd5e1;
+  }
+
+  .uax-sheet--tall {
+    max-height: 85dvh;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .fp-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .fp-tag {
+    font-size: 0.65rem;
+    font-weight: 800;
+    color: #60a5fa;
+    text-transform: uppercase;
+  }
+
+  .fp-title {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+  .fp-close {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    background: #1e293b;
+    color: #cbd5e1;
+    flex-shrink: 0;
+  }
+
+  .fp-body {
+    flex: 1;
+    min-height: 200px;
+    max-height: 55dvh;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  :global(.fp-iframe) {
+    width: 100%;
+    height: 380px;
+    border: none;
+    border-radius: 12px;
+    background: #ffffff;
+  }
+
+  :global(.fp-image) {
+    width: 100%;
+    border-radius: 12px;
+    object-fit: contain;
+  }
+
+  :global(.fp-note) {
+    padding: 12px;
+    border-radius: 12px;
+    background: #0b101d;
+    color: #cbd5e1;
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+
+  .fp-actions {
+    display: flex;
+    gap: 10px;
+  }
+
+  .fp-btn {
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  .fp-btn--primary { flex: 1; background: #2563eb; color: #ffffff; }
+  .fp-btn--ghost { background: #1e293b; color: #cbd5e1; }
+
+  :global(.act-dl-prompt) {
+    padding: 18px 14px;
+    border-radius: 16px;
+    background: #0d1527;
+    border: 1px solid rgba(59, 130, 246, 0.25);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+  }
+
+  :global(.act-dl-prompt__badge) {
+    padding: 6px 12px;
+    border-radius: 10px;
+    background: rgba(37, 99, 235, 0.18);
+    color: #60a5fa;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+  }
+
+  :global(.act-dl-prompt h4) {
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: #ffffff;
+  }
+
+  :global(.act-dl-prompt__name) {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #e2e8f0;
+    word-break: break-word;
+  }
+
+  :global(.act-dl-prompt__sub) {
+    font-size: 0.74rem;
+    line-height: 1.45;
+    color: #94a3b8;
+  }
+
+  :global(.act-dl-status-bar) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  :global(.act-dl-status-bar small) {
+    font-size: 0.72rem;
+    color: #94a3b8;
+    font-weight: 700;
+  }
+
+  :global(.act-pill-dl-ok) {
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    background: rgba(16, 185, 129, 0.16);
+    color: #34d399;
+  }
+
+  :global(.act-dl-actions) {
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  :global(.act-dl-actions .act-btn) {
+    min-width: 105px;
+  }
+
+  :global(.act-media-audio) {
+    width: 100%;
+    margin-top: 6px;
+  }
+
+  :global(.act-media-video) {
+    width: 100%;
+    max-height: 360px;
+    border-radius: 12px;
+    background: #000000;
+  }
+</style>

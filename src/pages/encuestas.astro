@@ -1,0 +1,498 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AppHeader from '../components/AppHeader.astro';
+import ModuleBanner from '../components/ModuleBanner.astro';
+---
+
+<BaseLayout title="Encuestas" theme="dark" showBottomNav={true}>
+  <AppHeader />
+  <ModuleBanner title="Encuestas Académicas" subtitle="Evaluación docente automatizada en Erp UAC" badge="ERP UAC" />
+
+  <div class="survey-bar">
+    <span id="uax-survey-meta">Comprobando encuestas pendientes...</span>
+    <button type="button" id="uax-survey-refresh">↻ Actualizar</button>
+  </div>
+
+  <div id="uax-survey-list" class="survey-list">
+    <article class="survey-card">
+      <span class="survey-card__tag">ERP UAC</span>
+      <h2>Cargando encuestas docentes</h2>
+      <p>Conecta tu cuenta UAX para listar y resolver encuestas directamente desde el celular.</p>
+    </article>
+  </div>
+
+  <!-- Sheet sala de trabajo de encuesta -->
+  <div id="uax-survey-sheet" class="uax-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="uax-sv-title">
+    <div class="uax-sheet uax-sheet--tall">
+      <div class="sv-head">
+        <h3 id="uax-sv-title">Sala de Encuesta</h3>
+        <button type="button" id="uax-sv-close" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="sv-teacher">
+        <img id="uax-sv-photo" src="/images/avatar-joseph.jpg" alt="Docente" hidden />
+        <div>
+          <strong id="uax-sv-evaluated">Docente</strong>
+          <p id="uax-sv-meta"></p>
+        </div>
+      </div>
+
+      <div class="sv-modes">
+        <button type="button" class="sv-mode is-active" data-version="3">Máxima Nota</button>
+        <button type="button" class="sv-mode" data-version="2">Aleatoria</button>
+        <button type="button" class="sv-mode" data-version="1">Manual</button>
+      </div>
+
+      <div id="uax-sv-questions" class="sv-questions"></div>
+
+      <button type="button" id="uax-sv-send" class="survey-card__btn" disabled>
+        Enviar encuesta al ERP
+      </button>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import {
+    getErpSurveyQuestions,
+    getErpSurveys,
+    isAuthenticated,
+    openErpSurveyRoom,
+    submitErpSurvey,
+    type ErpSurveyAnswer,
+    type ErpSurveyItem,
+    type ErpSurveyQuestionsResponse,
+  } from '../lib/api';
+
+  const listEl = document.getElementById('uax-survey-list');
+  const metaEl = document.getElementById('uax-survey-meta');
+  const refreshBtn = document.getElementById('uax-survey-refresh') as HTMLButtonElement | null;
+
+  const sheet = document.getElementById('uax-survey-sheet');
+  const svTitle = document.getElementById('uax-sv-title');
+  const svPhoto = document.getElementById('uax-sv-photo') as HTMLImageElement | null;
+  const svEvaluated = document.getElementById('uax-sv-evaluated');
+  const svMeta = document.getElementById('uax-sv-meta');
+  const svQuestions = document.getElementById('uax-sv-questions');
+  const svSend = document.getElementById('uax-sv-send') as HTMLButtonElement | null;
+
+  let currentSalaId = '';
+  let currentAnswers: Map<string, ErpSurveyAnswer> = new Map();
+
+  function renderSurveyQuestions(data: ErpSurveyQuestionsResponse, isManual: boolean) {
+    if (!svQuestions) return;
+    svQuestions.innerHTML = '';
+    currentAnswers = new Map();
+
+    if (Array.isArray(data.respuestas_sugeridas)) {
+      for (const ans of data.respuestas_sugeridas) {
+        currentAnswers.set(String(ans.idOpt), ans);
+      }
+    }
+
+    let qNum = 0;
+    for (const sec of data.secciones || []) {
+      if (sec.titulo) {
+        const secHead = document.createElement('strong');
+        secHead.className = 'sv-sec-title';
+        secHead.textContent = sec.titulo;
+        svQuestions.appendChild(secHead);
+      }
+
+      for (const preg of sec.preguntas || []) {
+        qNum++;
+        const card = document.createElement('div');
+        card.className = 'sv-q-card';
+
+        const qText = document.createElement('p');
+        qText.textContent = `${qNum}. ${preg.texto}`;
+        card.appendChild(qText);
+
+        if (isManual && Array.isArray(preg.opciones) && preg.opciones.length > 0) {
+          const select = document.createElement('select');
+          select.className = 'sv-q-select';
+          for (const opt of preg.opciones) {
+            const option = document.createElement('option');
+            option.value = `${opt.id_opcion}::${opt.valor}`;
+            option.textContent = `${opt.texto} (${opt.valor})`;
+            select.appendChild(option);
+          }
+          const defaultOpt = preg.opciones[0];
+          const key = `manual-${qNum}`;
+          currentAnswers.set(key, { idOpt: defaultOpt.id_opcion, value: defaultOpt.valor, comm: '' });
+          select.addEventListener('change', () => {
+            const [idOpt, val] = select.value.split('::');
+            currentAnswers.set(key, { idOpt, value: Number(val), comm: '' });
+          });
+          card.appendChild(select);
+        } else if (preg.respuesta_seleccionada) {
+          const badge = document.createElement('span');
+          badge.className = 'sv-q-picked';
+          badge.textContent = `Elegida: ${preg.respuesta_seleccionada.texto}`;
+          card.appendChild(badge);
+        }
+
+        svQuestions.appendChild(card);
+      }
+    }
+
+    if (svSend) {
+      svSend.disabled = currentAnswers.size === 0;
+    }
+  }
+
+  async function loadRoomVersion(version: '1' | '2' | '3') {
+    if (!currentSalaId || !svQuestions) return;
+    svQuestions.textContent = 'Cargando preguntas...';
+    if (svSend) svSend.disabled = true;
+
+    try {
+      const data = await getErpSurveyQuestions(currentSalaId, version);
+      renderSurveyQuestions(data, version === '1');
+    } catch (err) {
+      svQuestions.textContent =
+        err instanceof Error ? err.message : 'No se pudieron cargar las preguntas';
+    }
+  }
+
+  async function openSurvey(item: ErpSurveyItem) {
+    if (svTitle) svTitle.textContent = item.nombre || 'Evaluación docente';
+    if (svEvaluated) svEvaluated.textContent = item.evaluado;
+    if (svMeta) svMeta.textContent = 'Abriendo sala de trabajo en ERP UAC...';
+    if (svPhoto) svPhoto.hidden = true;
+    if (svQuestions) svQuestions.textContent = 'Preparando formulario...';
+    if (svSend) svSend.disabled = true;
+    sheet?.classList.add('is-open');
+
+    document.querySelectorAll('.sv-mode').forEach((b) => {
+      b.classList.toggle('is-active', (b as HTMLButtonElement).dataset.version === '3');
+    });
+
+    try {
+      const room = await openErpSurveyRoom(item.nro);
+      currentSalaId = room.sala_id;
+      if (svMeta) {
+        svMeta.textContent = `${room.total_preguntas} preguntas · Semestre ${room.informacion_general.semestre}`;
+      }
+      if (svPhoto && room.informacion_general.imagen_base64) {
+        svPhoto.src = room.informacion_general.imagen_base64;
+        svPhoto.hidden = false;
+      }
+      await loadRoomVersion('3');
+    } catch (err) {
+      if (svQuestions) {
+        svQuestions.textContent =
+          err instanceof Error ? err.message : 'No se pudo abrir la sala de encuesta';
+      }
+    }
+  }
+
+  function renderSurveyList(encuestas: ErpSurveyItem[]) {
+    if (!listEl) return;
+    listEl.innerHTML = '';
+
+    if (encuestas.length === 0) {
+      const okCard = document.createElement('article');
+      okCard.className = 'survey-card';
+      okCard.innerHTML = `
+        <span class="survey-card__tag is-ok">AL DÍA ✓</span>
+        <h2>No tienes encuestas pendientes</h2>
+        <p>Todas tus evaluaciones docentes del ERP UAC están completas.</p>
+      `;
+      listEl.appendChild(okCard);
+      return;
+    }
+
+    for (const enc of encuestas) {
+      const card = document.createElement('article');
+      card.className = 'survey-card';
+
+      const tag = document.createElement('span');
+      tag.className = 'survey-card__tag';
+      tag.textContent = `${enc.estado || 'PENDIENTE'} · ${enc.semestre}`;
+
+      const h2 = document.createElement('h2');
+      h2.textContent = enc.evaluado || enc.nombre;
+
+      const p = document.createElement('p');
+      p.textContent = enc.nombre;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'survey-card__btn';
+      btn.textContent = 'Resolver encuesta';
+      btn.addEventListener('click', () => openSurvey(enc));
+
+      card.appendChild(tag);
+      card.appendChild(h2);
+      card.appendChild(p);
+      card.appendChild(btn);
+      listEl.appendChild(card);
+    }
+  }
+
+  async function loadSurveys() {
+    if (!(await isAuthenticated())) {
+      if (metaEl) metaEl.textContent = 'Conecta tu cuenta UAX para ver encuestas reales.';
+      return;
+    }
+
+    if (refreshBtn) refreshBtn.disabled = true;
+    try {
+      const res = await getErpSurveys();
+      if (metaEl) metaEl.textContent = `${res.total_encuestas} encuesta(s) detectada(s)`;
+      renderSurveyList(res.encuestas || []);
+    } catch (err) {
+      if (metaEl) {
+        metaEl.textContent = err instanceof Error ? err.message : 'No se pudieron consultar encuestas';
+      }
+    } finally {
+      if (refreshBtn) refreshBtn.disabled = false;
+    }
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.sv-mode').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.sv-mode').forEach((b) => b.classList.remove('is-active'));
+      btn.classList.add('is-active');
+      const v = (btn.dataset.version || '3') as '1' | '2' | '3';
+      loadRoomVersion(v);
+    });
+  });
+
+  svSend?.addEventListener('click', async () => {
+    if (!currentSalaId || currentAnswers.size === 0) return;
+    svSend.disabled = true;
+    svSend.textContent = 'Enviando a Erp UAC...';
+
+    try {
+      const res = await submitErpSurvey(currentSalaId, Array.from(currentAnswers.values()));
+      sheet?.classList.remove('is-open');
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: res.respuesta_universidad || res.mensaje || 'Encuesta enviada ✓',
+        })
+      );
+      await loadSurveys();
+    } catch (err) {
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: err instanceof Error ? err.message : 'Error enviando encuesta al ERP',
+        })
+      );
+    } finally {
+      svSend.disabled = false;
+      svSend.textContent = 'Enviar encuesta al ERP';
+    }
+  });
+
+  refreshBtn?.addEventListener('click', loadSurveys);
+  document.getElementById('uax-sv-close')?.addEventListener('click', () => sheet?.classList.remove('is-open'));
+  sheet?.addEventListener('click', (e) => {
+    if (e.target === sheet) sheet.classList.remove('is-open');
+  });
+
+  loadSurveys();
+</script>
+
+<style>
+  .survey-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    font-size: 0.76rem;
+    color: #94a3b8;
+  }
+
+  .survey-bar button {
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: rgba(74, 128, 255, 0.16);
+    color: #93c5fd;
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  .survey-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  :global(.survey-card) {
+    padding: 18px;
+    border-radius: 18px;
+    background: #12182c;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  :global(.survey-card__tag) {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: rgba(234, 179, 8, 0.18);
+    color: #fde047;
+    font-size: 0.68rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  :global(.survey-card__tag.is-ok) {
+    background: rgba(58, 227, 156, 0.16);
+    color: #3ae39c;
+  }
+
+  :global(.survey-card h2) {
+    font-size: 1rem;
+    color: #ffffff;
+    margin-bottom: 6px;
+  }
+
+  :global(.survey-card p) {
+    font-size: 0.82rem;
+    color: #94a3b8;
+    margin-bottom: 14px;
+  }
+
+  :global(.survey-card__btn) {
+    width: 100%;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--color-primary);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.88rem;
+  }
+
+  :global(.survey-card__btn:disabled) {
+    opacity: 0.5;
+  }
+
+  .uax-sheet--tall {
+    max-height: 85dvh;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .sv-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .sv-head button {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+  }
+
+  .sv-teacher {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .sv-teacher img {
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    object-fit: cover;
+  }
+
+  .sv-teacher img[hidden] {
+    display: none;
+  }
+
+  .sv-teacher strong {
+    display: block;
+    font-size: 0.86rem;
+    color: #ffffff;
+  }
+
+  .sv-teacher p {
+    font-size: 0.74rem;
+    color: #94a3b8;
+  }
+
+  .sv-modes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .sv-mode {
+    padding: 8px 6px;
+    border-radius: 10px;
+    background: #0a1020;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #94a3b8;
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  .sv-mode.is-active {
+    background: rgba(74, 128, 255, 0.24);
+    border-color: #4a80ff;
+    color: #ffffff;
+  }
+
+  .sv-questions {
+    flex: 1;
+    min-height: 120px;
+    max-height: 40dvh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 0.8rem;
+    color: #94a3b8;
+  }
+
+  :global(.sv-sec-title) {
+    font-size: 0.76rem;
+    color: #93c5fd;
+    margin-top: 4px;
+  }
+
+  :global(.sv-q-card) {
+    padding: 9px 10px;
+    border-radius: 10px;
+    background: #0a1020;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  :global(.sv-q-card p) {
+    font-size: 0.75rem;
+    color: #e2e8f0;
+  }
+
+  :global(.sv-q-picked) {
+    align-self: flex-start;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(58, 227, 156, 0.14);
+    color: #3ae39c;
+    font-size: 0.68rem;
+    font-weight: 700;
+  }
+
+  :global(.sv-q-select) {
+    width: 100%;
+    height: 36px;
+    border-radius: 8px;
+    background: #12182c;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #e2e8f0;
+    padding: 0 8px;
+    font-size: 0.74rem;
+  }
+</style>

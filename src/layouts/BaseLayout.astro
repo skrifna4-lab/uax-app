@@ -1,0 +1,112 @@
+---
+import '../styles/tokens.css';
+import '../styles/global.css';
+import BottomNav from '../components/BottomNav.astro';
+
+interface Props {
+  title: string;
+  showBottomNav?: boolean;
+  theme?: 'dark' | 'light' | 'navy';
+  fullBleed?: boolean;
+}
+
+const {
+  title,
+  showBottomNav = true,
+  theme = 'dark',
+  fullBleed = false,
+} = Astro.props;
+
+const themeColor = theme === 'light' ? '#ffffff' : theme === 'navy' ? '#132d72' : '#090e1c';
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content={themeColor} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    />
+    <title>{title} — UAX</title>
+  </head>
+  <body>
+    <div
+      class:list={[
+        'app-shell',
+        {
+          'app-shell--with-nav': showBottomNav,
+          'app-shell--light': theme === 'light',
+          'app-shell--navy': theme === 'navy',
+          'app-shell--full-bleed': fullBleed,
+        },
+      ]}
+    >
+      <main class="app-main">
+        <slot />
+      </main>
+      {showBottomNav && <BottomNav />}
+    </div>
+
+    <div id="uax-loading-overlay" class="uax-loading-overlay" role="status" aria-live="polite" hidden>
+      <div class="uax-loading-spinner" aria-hidden="true"></div>
+      <p id="uax-loading-text" class="uax-loading-text">Sincronizando datos con UAX...</p>
+    </div>
+
+    <div id="uax-toast" class="uax-toast" role="status" aria-live="polite"></div>
+
+    <script>
+      import { routePath } from '../lib/routes';
+      import { initUaxDb } from '../lib/db/uax-db';
+      import { syncPushRegistrationIfAuthenticated } from '../lib/notificaciones';
+
+      void initUaxDb();
+      void syncPushRegistrationIfAuthenticated();
+
+      let toastTimer: number | undefined;
+      window.addEventListener('uax:loading', (event: Event) => {
+        const detail = (event as CustomEvent<{ show?: boolean; text?: string }>).detail;
+        const overlay = document.getElementById('uax-loading-overlay');
+        const label = document.getElementById('uax-loading-text');
+        if (!overlay) return;
+        const show = Boolean(detail?.show);
+        overlay.hidden = !show;
+        if (detail?.text && label) {
+          label.textContent = detail.text;
+        }
+      });
+
+      window.addEventListener('uax:toast', (event: Event) => {
+        const custom = event as CustomEvent<string>;
+        const el = document.getElementById('uax-toast');
+        if (!el || !custom.detail) return;
+        el.textContent = custom.detail;
+        el.classList.add('is-visible');
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => {
+          el.classList.remove('is-visible');
+        }, 2500);
+      });
+
+      document.addEventListener('click', (event) => {
+        const anchor = (event.target as Element | null)?.closest('a[href]') as HTMLAnchorElement | null;
+        if (!anchor) return;
+        if (anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+        const rawHref = anchor.getAttribute('href');
+        if (!rawHref || !rawHref.startsWith('/')) return;
+        const resolved = routePath(rawHref);
+        if (resolved !== rawHref) {
+          event.preventDefault();
+          window.location.href = resolved;
+        }
+      });
+    </script>
+  </body>
+</html>

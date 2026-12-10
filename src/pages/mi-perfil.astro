@@ -1,0 +1,477 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AppHeader from '../components/AppHeader.astro';
+import { APP_VERSION } from '../lib/updater';
+import { routePath } from '../lib/routes';
+---
+
+<BaseLayout title="Mi Perfil" theme="dark" showBottomNav={true}>
+  <AppHeader />
+
+  <div class="mp-shell">
+    <!-- Tarjeta principal del estudiante -->
+    <section class="mp-hero-card" aria-label="Resumen del estudiante">
+      <div class="mp-hero-top">
+        <div class="mp-avatar-ring">
+          <img id="uax-mp-avatar" src="/images/avatar-joseph.jpg" alt="Foto de perfil" class="mp-avatar" />
+        </div>
+        <div class="mp-hero-info">
+          <span id="uax-mp-code" class="mp-code-pill">Código UAC</span>
+          <h1 id="uax-mp-name" class="mp-fullname">Cargando perfil...</h1>
+          <p id="uax-mp-email" class="mp-email">Sincronizado con ERP y Aula Virtual</p>
+        </div>
+      </div>
+
+      <div class="mp-conn-row">
+        <span id="uax-mp-erp-badge" class="mp-conn-pill">ERP: Verificando</span>
+        <span id="uax-mp-aula-badge" class="mp-conn-pill">Aula: Verificando</span>
+        <span id="uax-mp-voz-badge" class="mp-conn-pill">Voz: kumanta</span>
+      </div>
+
+      <div class="mp-hero-actions">
+        <a href={routePath('/perfil')} class="mp-btn mp-btn--ghost">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+          </svg>
+          <span>Editar perfil y voz</span>
+        </a>
+        <a href={routePath('/configuracion')} class="mp-btn mp-btn--primary">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+          <span>Configuración</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Recomendación de Actualización (justo debajo de tu perfil) -->
+    <section class="mp-update-card" aria-label="Estado de actualización de la aplicación">
+      <div class="mp-update-card__head">
+        <div class="mp-update-card__icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+        </div>
+        <div class="mp-update-card__info">
+          <strong id="uax-mp-upd-title">Versión v{APP_VERSION} instalada</strong>
+          <p id="uax-mp-upd-sub">Comprobando actualizaciones recomendadas...</p>
+        </div>
+        <a href={routePath('/actualizar')} id="uax-mp-upd-cta" class="mp-update-card__cta">Revisar</a>
+      </div>
+    </section>
+
+    <!-- Información académica completa -->
+    <section class="mp-section">
+      <div class="section-head">
+        <h2 class="section-head__title">Datos Académicos</h2>
+        <button type="button" id="uax-mp-refresh" class="section-head__link">↻ Recargar</button>
+      </div>
+
+      <div class="mp-grid">
+        <div class="mp-stat-card">
+          <span>Escuela Profesional</span>
+          <strong id="uax-mp-escuela">—</strong>
+        </div>
+        <div class="mp-stat-card">
+          <span>Sede / Filial</span>
+          <strong id="uax-mp-sede">—</strong>
+        </div>
+        <div class="mp-stat-card">
+          <span>Ciclo</span>
+          <strong id="uax-mp-ciclo">—</strong>
+        </div>
+        <div class="mp-stat-card">
+          <span>Semestre</span>
+          <strong id="uax-mp-semestre">—</strong>
+        </div>
+        <div class="mp-stat-card">
+          <span>Promedio PPAE</span>
+          <strong id="uax-mp-ppae">—</strong>
+        </div>
+        <div class="mp-stat-card">
+          <span>Promedio PSA</span>
+          <strong id="uax-mp-psa">—</strong>
+        </div>
+        <div class="mp-stat-card">
+          <span>Condición</span>
+          <strong id="uax-mp-condicion">—</strong>
+        </div>
+        <div class="mp-stat-card">
+          <span>Créditos</span>
+          <strong id="uax-mp-creditos">—</strong>
+        </div>
+        <div class="mp-stat-card mp-stat-card--wide">
+          <span>Plan de Estudios</span>
+          <strong id="uax-mp-plan">—</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- Módulos académicos rápidos -->
+    <section class="mp-section">
+      <h2 class="section-head__title" style="margin-bottom:10px;">Accesos Académicos</h2>
+      <div class="mp-shortcuts">
+        <a href={routePath('/notas')} class="mp-shortcut">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+          <div><strong>Notas ERP</strong><span>AP1–AP3, Fórmula y Final</span></div>
+        </a>
+        <a href={routePath('/asistencia')} class="mp-shortcut">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+          <div><strong>Asistencia ERP</strong><span>Porcentajes en vivo</span></div>
+        </a>
+        <a href={routePath('/encuestas')} class="mp-shortcut">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <div><strong>Encuestas</strong><span>Evaluación docente</span></div>
+        </a>
+        <a href={routePath('/portafolio')} class="mp-shortcut">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <div><strong>Portafolio</strong><span>Apuntes offline/nube</span></div>
+        </a>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  import { authMe, getCachedUserSummary, isAuthenticated, type BackendUserSummary } from '../lib/api';
+  import { loadUaxState } from '../lib/storage';
+  import { getVoicePackManifest } from '../lib/tts';
+  import { APP_VERSION, checkForUpdate } from '../lib/updater';
+
+  async function renderProfile(user: BackendUserSummary | null) {
+    const state = await loadUaxState();
+    const avatarEl = document.getElementById('uax-mp-avatar') as HTMLImageElement | null;
+    const codeEl = document.getElementById('uax-mp-code');
+    const nameEl = document.getElementById('uax-mp-name');
+    const emailEl = document.getElementById('uax-mp-email');
+    const erpBadge = document.getElementById('uax-mp-erp-badge');
+    const aulaBadge = document.getElementById('uax-mp-aula-badge');
+    const vozBadge = document.getElementById('uax-mp-voz-badge');
+
+    const imgUrl = user?.imagen_url || state.profile.avatarDataUrl;
+    if (avatarEl && imgUrl) avatarEl.src = imgUrl;
+
+    const fullName =
+      user?.nombre_completo ||
+      [user?.nombres, user?.apellidos].filter(Boolean).join(' ') ||
+      [state.profile.firstName, state.profile.lastName].filter(Boolean).join(' ') ||
+      state.profile.name;
+
+    if (nameEl) nameEl.textContent = fullName;
+    if (codeEl) codeEl.textContent = (user?.codigo || 'UAC').toUpperCase();
+    if (emailEl) emailEl.textContent = user?.correo || 'Cuenta sincronizada UAX';
+
+    if (erpBadge) {
+      const ok = user?.erp_estado === 'activo' || state.connections.erp;
+      erpBadge.textContent = ok ? 'ERP: Activo ✓' : 'ERP: Pendiente';
+      erpBadge.className = `mp-conn-pill ${ok ? 'is-ok' : ''}`;
+    }
+    if (aulaBadge) {
+      const ok = user?.aula_estado === 'activo' || state.connections.moodle;
+      aulaBadge.textContent = ok ? 'Aula: Activa ✓' : 'Aula: Pendiente';
+      aulaBadge.className = `mp-conn-pill ${ok ? 'is-ok' : ''}`;
+    }
+
+    const manifest = await getVoicePackManifest().catch(() => null);
+    if (vozBadge) {
+      const vId = user?.voice_model_id || state.profile.voice || 'kumanta';
+      vozBadge.textContent = manifest
+        ? `Voz: ${vId} (${manifest.totalClips} clips)`
+        : `Voz: ${vId}`;
+      vozBadge.className = `mp-conn-pill ${manifest ? 'is-ok' : ''}`;
+    }
+
+    const setField = (id: string, val?: string | null) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val && val.trim() ? val.trim() : '—';
+    };
+
+    setField('uax-mp-escuela', user?.escuela);
+    setField('uax-mp-sede', user?.sede);
+    setField('uax-mp-ciclo', user?.ciclo);
+    setField('uax-mp-semestre', user?.semestre_seleccionado || user?.ultimo_semestre);
+    setField('uax-mp-ppae', user?.promedio_ppae);
+    setField('uax-mp-psa', user?.promedio_psa);
+    setField('uax-mp-condicion', user?.condicion);
+    setField('uax-mp-creditos', user?.creditos);
+    setField('uax-mp-plan', user?.plan_estudio ? `${user.plan_estudio}${user.modalidad ? ` · ${user.modalidad}` : ''}` : user?.modalidad);
+  }
+
+  async function initMiPerfil(force = false) {
+    const cached = await getCachedUserSummary();
+    await renderProfile(cached);
+
+    void checkForUpdate().then((res) => {
+      const titleEl = document.getElementById('uax-mp-upd-title');
+      const subEl = document.getElementById('uax-mp-upd-sub');
+      const ctaEl = document.getElementById('uax-mp-upd-cta');
+      if (res.hasUpdate && res.remote) {
+        if (titleEl) titleEl.textContent = `Actualización recomendada: v${res.remote.version}`;
+        if (subEl) subEl.textContent = 'Nueva versión disponible. Recomendamos actualizar ahora para tener las últimas mejoras.';
+        if (ctaEl) {
+          ctaEl.textContent = 'Actualizar';
+          ctaEl.classList.add('is-hot');
+        }
+      } else {
+        if (titleEl) titleEl.textContent = `UAX v${APP_VERSION} al día`;
+        if (subEl) subEl.textContent = 'Tienes la versión más reciente instalada en este dispositivo.';
+      }
+    });
+
+    if (await isAuthenticated()) {
+      try {
+        const res = await authMe(force);
+        await renderProfile(res.user);
+      } catch {
+        // Conserva datos cacheados offline
+      }
+    }
+  }
+
+  document.getElementById('uax-mp-refresh')?.addEventListener('click', () => {
+    window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Actualizando perfil completo...' }));
+    void initMiPerfil(true);
+  });
+
+  void initMiPerfil(false);
+</script>
+
+<style>
+  .mp-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-bottom: 12px;
+  }
+
+  .mp-hero-card {
+    padding: 18px;
+    border-radius: 22px;
+    background: linear-gradient(135deg, #162247 0%, #10172f 100%);
+    border: 1px solid rgba(92, 134, 255, 0.3);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .mp-hero-top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .mp-avatar-ring {
+    width: 68px;
+    height: 68px;
+    border-radius: 9999px;
+    padding: 2.5px;
+    background: linear-gradient(135deg, #60a5fa, #6366f1);
+    flex-shrink: 0;
+  }
+
+  .mp-avatar {
+    width: 100%;
+    height: 100%;
+    border-radius: 9999px;
+    object-fit: cover;
+    display: block;
+    background: #0f172a;
+  }
+
+  .mp-hero-info {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .mp-code-pill {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(74, 128, 255, 0.2);
+    color: #93c5fd;
+    font-size: 0.68rem;
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+
+  .mp-fullname {
+    font-size: 1.08rem;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.25;
+  }
+
+  .mp-email {
+    font-size: 0.76rem;
+    color: #94a3b8;
+    margin-top: 2px;
+    word-break: break-word;
+  }
+
+  .mp-conn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  :global(.mp-conn-pill) {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.14);
+    color: #cbd5e1;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+
+  :global(.mp-conn-pill.is-ok) {
+    background: rgba(16, 185, 129, 0.16);
+    color: #3ae39c;
+  }
+
+  .mp-hero-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .mp-btn {
+    height: 40px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .mp-btn--ghost {
+    background: rgba(255, 255, 255, 0.08);
+    color: #e2e8f0;
+  }
+
+  .mp-btn--primary {
+    background: var(--color-primary);
+    color: #ffffff;
+  }
+
+  .mp-update-card {
+    padding: 13px 14px;
+    border-radius: 18px;
+    background: #121a31;
+    border: 1px solid rgba(58, 227, 156, 0.28);
+  }
+
+  .mp-update-card__head {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+
+  .mp-update-card__icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    background: rgba(58, 227, 156, 0.14);
+    color: #3ae39c;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .mp-update-card__info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .mp-update-card__info strong {
+    display: block;
+    font-size: 0.86rem;
+    color: #ffffff;
+  }
+
+  .mp-update-card__info p {
+    font-size: 0.74rem;
+    color: #94a3b8;
+    line-height: 1.3;
+  }
+
+  .mp-update-card__cta {
+    padding: 7px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #dbeafe;
+    font-size: 0.76rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .mp-update-card__cta.is-hot {
+    background: #3ae39c;
+    color: #052e1e;
+  }
+
+  .mp-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .mp-stat-card {
+    padding: 12px;
+    border-radius: 14px;
+    background: #11182c;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .mp-stat-card--wide {
+    grid-column: span 2;
+  }
+
+  .mp-stat-card span {
+    font-size: 0.68rem;
+    color: #8f9bb8;
+  }
+
+  .mp-stat-card strong {
+    font-size: 0.84rem;
+    color: #f8fafc;
+    font-weight: 700;
+  }
+
+  .mp-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .mp-shortcut {
+    padding: 12px;
+    border-radius: 15px;
+    background: #11182c;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #60a5fa;
+  }
+
+  .mp-shortcut strong {
+    display: block;
+    font-size: 0.84rem;
+    color: #ffffff;
+  }
+
+  .mp-shortcut span {
+    font-size: 0.7rem;
+    color: #94a3b8;
+  }
+</style>

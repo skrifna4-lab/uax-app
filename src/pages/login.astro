@@ -1,0 +1,1095 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CondorLogo from '../components/CondorLogo.astro';
+import { routePath } from '../lib/routes';
+---
+
+<BaseLayout title="Iniciar sesión" showBottomNav={false} theme="light" fullBleed={true}>
+  <section class="login-page">
+    <header class="login-hero">
+      <div class="login-hero__brand">
+        <CondorLogo size={126} color="#FFFFFF" />
+        <h1 class="login-hero__wordmark">UAX</h1>
+        <p class="login-hero__sub">Inicia sesión para continuar</p>
+      </div>
+      <svg class="login-hero__curve" viewBox="0 0 400 28" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0,12 Q100,32 200,16 T400,14 L400,28 L0,28 Z" fill="#FFFFFF" />
+      </svg>
+    </header>
+
+    <div class="login-body">
+      <p class="login-body__intro">
+        Inicia sesión en orden:<br />primero <strong>Moodle UAC</strong> y luego <strong>Erp UAC</strong>.
+      </p>
+
+      <div class="login-platforms">
+        <!-- Paso 1: Tarjeta Moodle UAC (siempre primero; captura cookie) -->
+        <button type="button" class="platform-card" id="uax-card-moodle" data-platform="moodle">
+          <div class="platform-card__logo platform-card__logo--moodle" aria-hidden="true">
+            <svg viewBox="0 0 110 46" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M8 14L19 9L30 14L19 19L8 14Z" fill="#1E293B" />
+              <path d="M13 17V22C13 24 16 25 19 25C22 25 25 24 25 22V17" fill="#334155" />
+              <line x1="29" y1="15" x2="29" y2="23" stroke="#1E293B" stroke-width="1.6" />
+              <text x="12" y="34" font-family="Trebuchet MS, sans-serif" font-weight="800" font-size="22" letter-spacing="-0.8" fill="#F97316">moodle</text>
+              <text x="90" y="34" font-family="Arial, sans-serif" font-weight="700" font-size="6" fill="#64748B">TM</text>
+            </svg>
+          </div>
+          <div class="platform-card__info">
+            <strong class="platform-card__name">1. Moodle UAC</strong>
+            <span class="platform-card__status" id="uax-status-moodle">Paso 1 · Haz clic para conectar</span>
+          </div>
+          <span class="platform-card__arrow" id="uax-arrow-moodle" aria-hidden="true">›</span>
+        </button>
+
+        <!-- Paso 2: Tarjeta ERP UAC (bloqueada hasta capturar cookie de Moodle) -->
+        <button type="button" class="platform-card is-locked" id="uax-card-erp" data-platform="erp" disabled>
+          <div class="platform-card__logo platform-card__logo--erp" aria-hidden="true">
+            <svg viewBox="0 0 110 46" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M36 6C18 6 8 15 8 24c0 9 11 16 28 16-12-2-20-8-20-16 0-8 8-14 20-18Z" fill="#F59E0B" />
+              <polygon points="27,13 33,10 39,13 33,16" fill="#34D399" />
+              <polygon points="27,13 33,16 33,22 27,19" fill="#059669" />
+              <polygon points="33,16 39,13 39,19 33,22" fill="#10B981" />
+              <polygon points="20,21 26,18 32,21 26,24" fill="#F87171" />
+              <polygon points="20,21 26,24 26,30 20,27" fill="#DC2626" />
+              <polygon points="26,24 32,21 32,27 26,30" fill="#EF4444" />
+              <polygon points="29,26 35,23 41,26 35,29" fill="#FBBF24" />
+              <polygon points="29,26 35,29 35,35 29,32" fill="#D97706" />
+              <polygon points="35,29 41,26 41,32 35,35" fill="#F59E0B" />
+              <text x="46" y="24" font-family="Arial, sans-serif" font-weight="800" font-size="11.5" fill="#DC2626">ERP</text>
+              <text x="46" y="34" font-family="Arial, sans-serif" font-weight="800" font-size="7.4" fill="#B91C1C">UNIVERSITY</text>
+            </svg>
+          </div>
+          <div class="platform-card__info">
+            <strong class="platform-card__name">2. Erp UAC</strong>
+            <span class="platform-card__status" id="uax-status-erp">Bloqueado · Conecta primero Moodle UAC</span>
+          </div>
+          <span class="platform-card__arrow is-locked" id="uax-arrow-erp" aria-hidden="true">🔒</span>
+        </button>
+      </div>
+
+      <!-- Tarjeta Sesión Activa -->
+      <div class="session-banner">
+        <div class="session-banner__info">
+          <span class="session-banner__pill" id="uax-session-pill">PASO 1 DE 2</span>
+          <strong class="session-banner__welcome" id="uax-session-welcome">¡Bienvenido, Estudiante!</strong>
+          <span class="session-banner__desc" id="uax-session-desc">Conecta primero Moodle UAC para continuar</span>
+        </div>
+        <button type="button" id="uax-enter-panel" class="session-banner__cta" disabled>
+          Completa 0/2
+        </button>
+      </div>
+
+      <div class="login-alt">
+        <a href={routePath('/ingresar')} class="login-alt__link">
+          Ya tengo mi cuenta sincronizada · Ingresar
+        </a>
+      </div>
+
+      <footer class="login-footer">
+        <p>© 2026 Uax Skrifna.uk. Todos los derechos reservados.</p>
+        <p><a href={routePath('/configuracion')}>Soporte Técnico</a> • <a href={routePath('/configuracion')}>Privacidad</a></p>
+      </footer>
+    </div>
+  </section>
+
+  <!-- Sheet de conexión ERP UAC -->
+  <div id="uax-connect-sheet" class="uax-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="uax-connect-title">
+    <div class="uax-sheet uax-sheet--light">
+      <div class="connect-sheet__head">
+        <h2 id="uax-connect-title">Conectar Erp UAC</h2>
+        <button type="button" id="uax-connect-close" aria-label="Cerrar">✕</button>
+      </div>
+      <p class="connect-sheet__sub">
+        Ingresa tu <strong>código universitario</strong> (sin @uandina.edu.pe ni Gmail) y tu contraseña.
+      </p>
+      <form id="uax-connect-form" class="connect-sheet__form" novalidate>
+        <input
+          type="text"
+          id="uax-connect-user"
+          placeholder="Código universitario (ej. 021100452A)"
+          class="connect-sheet__input"
+          autocomplete="username"
+          required
+        />
+        <div class="connect-sheet__pass-wrap">
+          <input
+            type="password"
+            id="uax-connect-pass"
+            placeholder="Contraseña"
+            class="connect-sheet__input"
+            autocomplete="current-password"
+            required
+          />
+          <button type="button" id="uax-connect-pass-toggle" class="connect-sheet__eye">Ver</button>
+        </div>
+        <p id="uax-connect-err" class="connect-sheet__err" hidden></p>
+        <button type="submit" class="connect-sheet__btn">Ingresar con WebView</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Overlay de supervisión WebView Moodle (Google -> Aula Virtual) -->
+  <div id="uax-wv-overlay" class="wv-overlay" aria-live="polite" hidden>
+    <div class="wv-overlay__box">
+      <div class="wv-overlay__spinner" role="status" aria-label="Conectando"></div>
+      <p class="wv-overlay__text" id="uax-wv-text">Conectando de forma segura...</p>
+      <div class="wv-overlay__track">
+        <div class="wv-overlay__fill" id="uax-wv-progress"></div>
+      </div>
+      <span class="wv-overlay__loc" id="uax-wv-loc">Ubicación: Aula Virtual</span>
+    </div>
+  </div>
+
+  <!-- Overlay de error WebView Moodle -->
+  <div id="uax-wv-error" class="wv-overlay" role="alertdialog" aria-modal="true" hidden>
+    <div class="wv-overlay__box">
+      <div class="wv-overlay__warn">!</div>
+      <h2 class="wv-overlay__title" id="uax-wv-error-title">No pudimos vincular la plataforma</h2>
+      <p class="wv-overlay__sub" id="uax-wv-error-msg">Revisa tu conexión e intenta de nuevo.</p>
+      <div class="wv-overlay__actions">
+        <button type="button" id="uax-wv-retry" class="wv-btn wv-btn--primary">Reintentar</button>
+        <button type="button" id="uax-wv-cancel" class="wv-btn wv-btn--ghost">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel compacto de registro de redirecciones -->
+  <aside id="uax-wv-log" class="wv-log" hidden>
+    <div class="wv-log__head">
+      <span>Supervisión WebView</span>
+      <div>
+        <button type="button" id="uax-wv-log-copy">Copiar</button>
+        <button type="button" id="uax-wv-log-close">✕</button>
+      </div>
+    </div>
+    <div id="uax-wv-log-body" class="wv-log__body"></div>
+  </aside>
+</BaseLayout>
+
+<script>
+  import {
+    authConnectAula,
+    authConnectErp,
+    authRegister,
+    isAuthenticated,
+    UaxApiError,
+  } from '../lib/api';
+  import { loadUaxState, saveUaxState } from '../lib/storage';
+  import { routePath } from '../lib/routes';
+  import { loadErpSession, loadMoodleSession } from '../lib/auth/session-store';
+  import {
+    resetMoodleWebViewCookies,
+    startMoodleWebViewAuth,
+  } from '../lib/auth/moodle-webview';
+  import {
+    resetErpWebViewCookies,
+    startErpWebViewAuth,
+  } from '../lib/auth/erp-webview';
+
+  const logLines: string[] = [];
+  let activeProvider: 'moodle' | 'erp' = 'moodle';
+  let lastErpCreds: { codigo: string; password: string } | null = null;
+
+  async function syncLoginUI() {
+    const [state, moodleSession, erpSession] = await Promise.all([
+      loadUaxState(),
+      loadMoodleSession(),
+      loadErpSession(),
+    ]);
+
+    const erpCard = document.getElementById('uax-card-erp') as HTMLButtonElement | null;
+    const moodleCard = document.getElementById('uax-card-moodle') as HTMLButtonElement | null;
+    const enterBtn = document.getElementById('uax-enter-panel') as HTMLButtonElement | null;
+    const erpStatus = document.getElementById('uax-status-erp');
+    const moodleStatus = document.getElementById('uax-status-moodle');
+    const erpArrow = document.getElementById('uax-arrow-erp');
+    const moodleArrow = document.getElementById('uax-arrow-moodle');
+    const pill = document.getElementById('uax-session-pill');
+    const welcome = document.getElementById('uax-session-welcome');
+    const desc = document.getElementById('uax-session-desc');
+
+    const moodleConnected = Boolean(moodleSession?.MoodleSessionAVPregrado);
+    const erpConnected =
+      moodleConnected && Boolean(erpSession?.PHPSESSID || erpSession?.allCookiesSummary || state.connections.erp);
+
+    if (welcome && (moodleSession?.nombre || (state.profile.name && state.profile.name !== 'Joseph A.'))) {
+      welcome.textContent = `¡Bienvenido, ${moodleSession?.nombre || state.profile.name}!`;
+    }
+
+    if (moodleCard && moodleStatus && moodleArrow) {
+      moodleCard.disabled = false;
+      moodleCard.classList.remove('is-locked');
+      moodleArrow.classList.remove('is-locked');
+
+      if (moodleConnected) {
+        const moodleCount = moodleSession?.cookieCount || 1;
+        moodleStatus.textContent =
+          moodleCount === 1 ? '1 cookie capturada ✓' : `${moodleCount} cookies capturadas ✓`;
+      } else {
+        moodleStatus.textContent = 'Paso 1 · Haz clic para conectar';
+      }
+      moodleStatus.classList.toggle('is-connected', moodleConnected);
+      moodleArrow.textContent = moodleConnected ? '✓' : '›';
+      moodleArrow.classList.toggle('is-connected', moodleConnected);
+    }
+
+    if (erpCard && erpStatus && erpArrow) {
+      erpCard.disabled = !moodleConnected;
+      erpCard.classList.toggle('is-locked', !moodleConnected);
+
+      if (!moodleConnected) {
+        erpStatus.textContent = 'Bloqueado · Conecta primero Moodle UAC';
+        erpStatus.classList.remove('is-connected');
+        erpArrow.textContent = '🔒';
+        erpArrow.classList.remove('is-connected');
+        erpArrow.classList.add('is-locked');
+      } else {
+        erpArrow.classList.remove('is-locked');
+        if (erpSession?.PHPSESSID || erpSession?.allCookiesSummary || (erpSession?.cookieCount ?? 0) > 0) {
+          const erpCount = erpSession?.cookieCount || 1;
+          erpStatus.textContent = `${erpCount === 1 ? '1 cookie' : `${erpCount} cookies`} (${erpSession?.codigo}) ✓`;
+        } else if (erpConnected) {
+          erpStatus.textContent = 'Conectado ✓';
+        } else {
+          erpStatus.textContent = 'Paso 2 · Ingresa código y contraseña';
+        }
+        erpStatus.classList.toggle('is-connected', erpConnected);
+        erpArrow.textContent = erpConnected ? '✓' : '›';
+        erpArrow.classList.toggle('is-connected', erpConnected);
+      }
+    }
+
+    const both = moodleConnected && erpConnected;
+    const count = (moodleConnected ? 1 : 0) + (erpConnected ? 1 : 0);
+
+    if (pill) {
+      pill.textContent = both
+        ? 'SESIÓN ACTIVA'
+        : moodleConnected
+          ? 'PASO 2 DE 2'
+          : 'PASO 1 DE 2';
+    }
+    if (desc) {
+      desc.textContent = both
+        ? 'Ambas plataformas conectadas · Personaliza tu perfil'
+        : moodleConnected
+          ? 'Aula Virtual lista · Ahora conecta Erp UAC'
+          : 'Conecta primero Moodle UAC para desbloquear Erp UAC';
+    }
+    if (enterBtn) {
+      enterBtn.disabled = !both;
+      enterBtn.textContent = both ? 'Personalizar perfil →' : `Completa ${count}/2`;
+    }
+  }
+
+  const wvOverlay = document.getElementById('uax-wv-overlay');
+  const wvText = document.getElementById('uax-wv-text');
+  const wvProgress = document.getElementById('uax-wv-progress');
+  const wvLoc = document.getElementById('uax-wv-loc');
+  const wvError = document.getElementById('uax-wv-error');
+  const wvErrorTitle = document.getElementById('uax-wv-error-title');
+  const wvErrorMsg = document.getElementById('uax-wv-error-msg');
+  const wvLogPanel = document.getElementById('uax-wv-log');
+  const wvLogBody = document.getElementById('uax-wv-log-body');
+
+  function appendLog(line: string, level: 'info' | 'warn' | 'error') {
+    logLines.push(line);
+    if (wvLogPanel) wvLogPanel.hidden = false;
+    if (!wvLogBody) return;
+    const row = document.createElement('div');
+    row.className = `wv-log__line wv-log__line--${level}`;
+    row.textContent = line;
+    wvLogBody.appendChild(row);
+    wvLogBody.scrollTop = wvLogBody.scrollHeight;
+  }
+
+  function resetOverlayForLaunch() {
+    logLines.length = 0;
+    if (wvLogBody) wvLogBody.innerHTML = '';
+    if (wvError) wvError.hidden = true;
+    if (wvOverlay) wvOverlay.hidden = false;
+    if (wvProgress) wvProgress.style.width = '10%';
+  }
+
+  function launchMoodleAuth() {
+    activeProvider = 'moodle';
+    resetOverlayForLaunch();
+
+    startMoodleWebViewAuth({
+      onPhase: (_phase, text, pct) => {
+        if (wvText) wvText.textContent = text;
+        if (wvProgress) wvProgress.style.width = `${pct}%`;
+      },
+      onLocation: (locationLabel) => {
+        if (wvLoc) wvLoc.textContent = `Ubicación: ${locationLabel}`;
+      },
+      onLog: appendLog,
+      onOverlayVisibility: (visible) => {
+        if (wvOverlay) wvOverlay.hidden = !visible;
+      },
+      onCancelled: () => {
+        if (wvOverlay) wvOverlay.hidden = true;
+        window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Vinculación cancelada' }));
+      },
+      onError: (msg) => {
+        if (wvOverlay) wvOverlay.hidden = true;
+        if (wvErrorTitle) wvErrorTitle.textContent = 'No pudimos vincular Moodle UAC';
+        if (wvErrorMsg) wvErrorMsg.textContent = msg;
+        if (wvError) wvError.hidden = false;
+      },
+      onSuccess: async (session) => {
+        if (wvOverlay) wvOverlay.hidden = true;
+        await syncLoginUI();
+        const total = session.cookieCount || 1;
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', {
+            detail: `Moodle vinculado · ${total} ${total === 1 ? 'cookie guardada' : 'cookies guardadas'} en IndexedDB (${session.nombre}) ✓`,
+          })
+        );
+
+        if ((await isAuthenticated()) && session.MoodleSessionAVPregrado) {
+          authConnectAula({
+            cookie: session.MoodleSessionAVPregrado,
+            mode: 'unlimited',
+          }).catch(() => {});
+        }
+      },
+    });
+  }
+
+  function launchErpAuth(creds: { codigo: string; password: string }) {
+    activeProvider = 'erp';
+    lastErpCreds = creds;
+    resetOverlayForLaunch();
+
+    startErpWebViewAuth(creds, {
+      onPhase: (_phase, text, pct) => {
+        if (wvText) wvText.textContent = text;
+        if (wvProgress) wvProgress.style.width = `${pct}%`;
+      },
+      onLocation: (locationLabel) => {
+        if (wvLoc) wvLoc.textContent = `Ubicación: ${locationLabel}`;
+      },
+      onLog: appendLog,
+      onOverlayVisibility: (visible) => {
+        if (wvOverlay) wvOverlay.hidden = !visible;
+      },
+      onCancelled: () => {
+        if (wvOverlay) wvOverlay.hidden = true;
+        window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Vinculación ERP cancelada' }));
+      },
+      onError: (msg) => {
+        if (wvOverlay) wvOverlay.hidden = true;
+        if (wvErrorTitle) wvErrorTitle.textContent = 'No pudimos vincular Erp UAC';
+        if (wvErrorMsg) wvErrorMsg.textContent = msg;
+        if (wvError) wvError.hidden = false;
+      },
+      onSuccess: async (session) => {
+        try {
+          window.localStorage.setItem('uax_quick_login_code', creds.codigo);
+        } catch {
+          // Ignorar
+        }
+
+        const total = session.cookieCount || 1;
+
+        if (wvOverlay) wvOverlay.hidden = false;
+        if (wvText) wvText.textContent = 'Registrando y sincronizando sesiones con servidor UAX...';
+        if (wvProgress) wvProgress.style.width = '97%';
+
+        try {
+          const [state, moodleSession] = await Promise.all([loadUaxState(), loadMoodleSession()]);
+          await authRegister({
+            codigo: creds.codigo,
+            pass: creds.password,
+            voice_model_id: state.profile.voice || 'kumanta',
+            thinking_style: state.profile.thinkingStyle || 'analitico',
+          });
+
+          await authConnectErp({
+            cookie: session.cookieHeader || session.PHPSESSID,
+            user: creds.codigo,
+            pass: creds.password,
+          });
+
+          if (moodleSession?.MoodleSessionAVPregrado) {
+            await authConnectAula({
+              cookie: moodleSession.MoodleSessionAVPregrado,
+              mode: 'unlimited',
+            });
+          }
+
+          if (wvOverlay) wvOverlay.hidden = true;
+          await syncLoginUI();
+          window.dispatchEvent(
+            new CustomEvent('uax:toast', {
+              detail: `ERP y Aula sincronizados en UAX Backend (${total} cookies) ✓`,
+            })
+          );
+        } catch (err) {
+          if (wvOverlay) wvOverlay.hidden = true;
+          await syncLoginUI();
+
+          if (err instanceof UaxApiError && err.status === 409) {
+            if (wvErrorTitle) wvErrorTitle.textContent = 'Conflicto de identidad';
+            if (wvErrorMsg) wvErrorMsg.textContent = err.message;
+            if (wvError) wvError.hidden = false;
+            return;
+          }
+
+          window.dispatchEvent(
+            new CustomEvent('uax:toast', {
+              detail: `Cookies guardadas (${total}) · Sincronización con backend pendiente`,
+            })
+          );
+        }
+      },
+    });
+  }
+
+  // ERP UAC modal: pide Código (sin Gmail) + Contraseña y lanza WebView
+  const sheet = document.getElementById('uax-connect-sheet');
+  const erpCodeInput = document.getElementById('uax-connect-user') as HTMLInputElement | null;
+  const erpPassInput = document.getElementById('uax-connect-pass') as HTMLInputElement | null;
+  const erpErrEl = document.getElementById('uax-connect-err');
+  const erpPassToggle = document.getElementById('uax-connect-pass-toggle');
+
+  erpPassToggle?.addEventListener('click', () => {
+    if (!erpPassInput) return;
+    const isHidden = erpPassInput.type === 'password';
+    erpPassInput.type = isHidden ? 'text' : 'password';
+    erpPassToggle.textContent = isHidden ? 'Ocultar' : 'Ver';
+  });
+
+  document.getElementById('uax-card-erp')?.addEventListener('click', async () => {
+    const moodleSession = await loadMoodleSession();
+    if (!moodleSession?.MoodleSessionAVPregrado) {
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', { detail: 'Primero conecta Moodle UAC y captura su cookie' })
+      );
+      return;
+    }
+    if (erpErrEl) erpErrEl.hidden = true;
+    sheet?.classList.add('is-open');
+    window.setTimeout(() => erpCodeInput?.focus(), 150);
+  });
+
+  document.getElementById('uax-connect-close')?.addEventListener('click', () => {
+    sheet?.classList.remove('is-open');
+  });
+  sheet?.addEventListener('click', (e) => {
+    if (e.target === sheet) sheet.classList.remove('is-open');
+  });
+
+  document.getElementById('uax-connect-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const codigo = (erpCodeInput?.value ?? '').trim();
+    const password = erpPassInput?.value ?? '';
+
+    const showErr = (msg: string) => {
+      if (erpErrEl) {
+        erpErrEl.textContent = msg;
+        erpErrEl.hidden = false;
+      }
+    };
+
+    if (!codigo) {
+      showErr('Ingresa tu código universitario.');
+      erpCodeInput?.focus();
+      return;
+    }
+    if (codigo.includes('@')) {
+      showErr('Ingresa solo tu código universitario, no tu correo Gmail.');
+      erpCodeInput?.focus();
+      return;
+    }
+    if (!password) {
+      showErr('Ingresa tu contraseña para continuar.');
+      erpPassInput?.focus();
+      return;
+    }
+
+    if (erpErrEl) erpErrEl.hidden = true;
+    sheet?.classList.remove('is-open');
+    launchErpAuth({ codigo, password });
+  });
+
+  // Moodle UAC WebView real (Paso 1)
+  document.getElementById('uax-card-moodle')?.addEventListener('click', launchMoodleAuth);
+
+  document.getElementById('uax-wv-retry')?.addEventListener('click', async () => {
+    if (wvError) wvError.hidden = true;
+    if (activeProvider === 'erp') {
+      await resetErpWebViewCookies();
+      if (lastErpCreds) {
+        launchErpAuth(lastErpCreds);
+      } else {
+        sheet?.classList.add('is-open');
+      }
+    } else {
+      await resetMoodleWebViewCookies();
+      launchMoodleAuth();
+    }
+  });
+
+  document.getElementById('uax-wv-cancel')?.addEventListener('click', () => {
+    if (wvError) wvError.hidden = true;
+  });
+
+  document.getElementById('uax-wv-log-copy')?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(logLines.join('\n'));
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Registro copiado ✓' }));
+    } catch {
+      // Ignorar
+    }
+  });
+
+  document.getElementById('uax-wv-log-close')?.addEventListener('click', () => {
+    if (wvLogPanel) wvLogPanel.hidden = true;
+  });
+
+  document.getElementById('uax-enter-panel')?.addEventListener('click', async () => {
+    const [prev, erpSession, moodleSession] = await Promise.all([
+      loadUaxState(),
+      loadErpSession(),
+      loadMoodleSession(),
+    ]);
+    const moodleOk = Boolean(moodleSession?.MoodleSessionAVPregrado);
+    const erpOk = prev.connections.erp || Boolean(erpSession?.PHPSESSID || erpSession?.allCookiesSummary);
+
+    if (!moodleOk || !erpOk) {
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', { detail: 'Completa primero Moodle UAC y luego Erp UAC' })
+      );
+      return;
+    }
+
+    await saveUaxState({
+      connections: { erp: true, moodle: true },
+    });
+    window.location.href = routePath('/perfil');
+  });
+
+  syncLoginUI();
+</script>
+
+<style>
+  .login-page {
+    flex: 1;
+    min-height: 100dvh;
+    background-color: #ffffff;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .login-hero {
+    position: relative;
+    padding: calc(34px + var(--safe-top)) 24px 44px;
+    background: linear-gradient(180deg, #12317e 0%, #0b2058 65%, #08163e 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .login-hero__brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .login-hero__wordmark {
+    font-family: var(--font-display);
+    font-size: 3.2rem;
+    line-height: 0.96;
+    letter-spacing: 0.03em;
+    color: #ffffff;
+    margin-top: 2px;
+  }
+
+  .login-hero__sub {
+    font-size: 1rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.9);
+    margin-top: 4px;
+  }
+
+  .login-hero__curve {
+    position: absolute;
+    left: 0;
+    bottom: -1px;
+    width: 100%;
+    height: 26px;
+    display: block;
+  }
+
+  .login-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 22px calc(22px + var(--safe-bottom));
+  }
+
+  .login-body__intro {
+    text-align: center;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    color: #6b7694;
+    margin-bottom: 18px;
+  }
+
+  .login-platforms {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+
+  .platform-card {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px;
+    border-radius: 18px;
+    background-color: #ffffff;
+    border: 1px solid #ebeff7;
+    box-shadow: 0 10px 26px rgba(15, 38, 100, 0.07);
+    text-align: left;
+    transition: transform 0.16s ease, box-shadow 0.2s ease;
+  }
+
+  .platform-card:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .platform-card.is-locked {
+    opacity: 0.56;
+    cursor: not-allowed;
+    background-color: #f8fafc;
+  }
+
+  .platform-card__arrow.is-locked {
+    background-color: #e2e8f0;
+    color: #64748b;
+    font-size: 0.9rem;
+  }
+
+  .session-banner__cta:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    background-color: rgba(255, 255, 255, 0.72);
+  }
+
+  .platform-card__logo {
+    width: 104px;
+    height: 54px;
+    border-radius: 12px;
+    background-color: #f3f6fc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    flex-shrink: 0;
+  }
+
+  .platform-card__logo svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .platform-card__info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .platform-card__name {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 2px;
+  }
+
+  .platform-card__status {
+    font-size: 0.78rem;
+    color: #7c87a2;
+  }
+
+  .platform-card__status.is-connected {
+    color: #16a34a;
+    font-weight: 600;
+  }
+
+  .platform-card__arrow {
+    width: 34px;
+    height: 34px;
+    border-radius: 9999px;
+    background-color: #ebf0fc;
+    color: #233a8e;
+    font-size: 1.25rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .platform-card__arrow.is-connected {
+    background-color: #dcfce7;
+    color: #15803d;
+    font-size: 0.95rem;
+  }
+
+  .session-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 16px 15px;
+    border-radius: 18px;
+    background-color: #233a8e;
+    color: #ffffff;
+    box-shadow: 0 12px 26px rgba(35, 58, 142, 0.28);
+  }
+
+  .session-banner__info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+  }
+
+  .session-banner__pill {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background-color: rgba(140, 165, 255, 0.24);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    margin-bottom: 6px;
+  }
+
+  .session-banner__welcome {
+    font-size: 0.96rem;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 2px;
+  }
+
+  .session-banner__desc {
+    font-size: 0.72rem;
+    color: rgba(219, 234, 254, 0.8);
+  }
+
+  .session-banner__cta {
+    padding: 11px 14px;
+    border-radius: 12px;
+    background-color: #ffffff;
+    color: #0b1636;
+    font-size: 0.8rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+    transition: transform 0.15s ease;
+  }
+
+  .session-banner__cta:active {
+    transform: scale(0.95);
+  }
+
+  .login-alt {
+    margin-top: 16px;
+    text-align: center;
+  }
+
+  .login-alt__link {
+    display: inline-block;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #233a8e;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-thickness: 1.5px;
+    transition: opacity 0.15s ease;
+  }
+
+  .login-alt__link:active {
+    opacity: 0.7;
+  }
+
+  .login-footer {
+    margin-top: auto;
+    padding-top: 22px;
+    text-align: center;
+    font-size: 0.72rem;
+    line-height: 1.5;
+    color: #707c9c;
+  }
+
+  .connect-sheet__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+
+  .connect-sheet__head h2 {
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+
+  .connect-sheet__head button {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #233a8e;
+  }
+
+  .connect-sheet__sub {
+    font-size: 0.84rem;
+    color: #64748b;
+    margin-bottom: 14px;
+  }
+
+  .connect-sheet__form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .connect-sheet__input {
+    width: 100%;
+    height: 44px;
+    border-radius: 12px;
+    border: 1px solid #cbd5e1;
+    padding: 0 12px;
+    font-size: 0.9rem;
+    color: #0f172a;
+    background: #f8fafc;
+  }
+
+  .connect-sheet__pass-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .connect-sheet__pass-wrap .connect-sheet__input {
+    padding-right: 68px;
+  }
+
+  .connect-sheet__eye {
+    position: absolute;
+    right: 8px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: #e2e8f0;
+    color: #1e293b;
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  .connect-sheet__err {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #dc2626;
+    margin: 0;
+  }
+
+  .connect-sheet__err[hidden] {
+    display: none;
+  }
+
+  .connect-sheet__btn {
+    margin-top: 4px;
+    height: 46px;
+    border-radius: 12px;
+    background: #233a8e;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.92rem;
+  }
+
+  /* Overlay de supervisión WebView */
+  .wv-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: linear-gradient(180deg, rgba(14, 30, 74, 0.96) 0%, rgba(6, 10, 24, 0.98) 100%);
+    backdrop-filter: blur(8px);
+    color: #e6edf6;
+  }
+
+  .wv-overlay[hidden] {
+    display: none;
+  }
+
+  .wv-overlay__box {
+    width: min(350px, 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+  }
+
+  .wv-overlay__spinner {
+    width: 42px;
+    height: 42px;
+    border-radius: 999px;
+    border: 3.5px solid rgba(96, 184, 255, 0.22);
+    border-top-color: #38bdf8;
+    animation: spin 0.9s linear infinite;
+  }
+
+  .wv-overlay__text {
+    font-size: 0.96rem;
+    font-weight: 600;
+    color: #e2e8f0;
+  }
+
+  .wv-overlay__track {
+    width: 210px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+  }
+
+  .wv-overlay__fill {
+    height: 100%;
+    width: 0%;
+    background: #38bdf8;
+    transition: width 0.3s ease;
+  }
+
+  .wv-overlay__loc {
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: #7dd3fc;
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+
+  .wv-overlay__warn {
+    width: 46px;
+    height: 46px;
+    border-radius: 999px;
+    background: rgba(251, 191, 36, 0.16);
+    border: 1.5px solid #fbbf24;
+    color: #fbbf24;
+    font-size: 1.4rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .wv-overlay__title {
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+
+  .wv-overlay__sub {
+    font-size: 0.84rem;
+    color: #9fb3cd;
+    line-height: 1.45;
+  }
+
+  .wv-overlay__actions {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  .wv-btn {
+    width: 100%;
+    height: 44px;
+    border-radius: 12px;
+    font-size: 0.9rem;
+    font-weight: 700;
+  }
+
+  .wv-btn--primary {
+    background: #38bdf8;
+    color: #06131f;
+  }
+
+  .wv-btn--ghost {
+    background: rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+  }
+
+  /* Log compacto inferior */
+  .wv-log {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + var(--safe-bottom));
+    z-index: 96;
+    max-width: 456px;
+    margin: 0 auto;
+    background: #0a1020;
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.48);
+    color: #cbd5e1;
+  }
+
+  .wv-log[hidden] {
+    display: none;
+  }
+
+  .wv-log__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 11px;
+    background: #111b34;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .wv-log__head div {
+    display: flex;
+    gap: 8px;
+  }
+
+  .wv-log__head button {
+    font-size: 0.72rem;
+    color: #7dd3fc;
+  }
+
+  .wv-log__body {
+    max-height: 130px;
+    overflow-y: auto;
+    padding: 8px 10px;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    line-height: 1.45;
+  }
+
+  :global(.wv-log__line) {
+    word-break: break-all;
+  }
+
+  :global(.wv-log__line--warn) { color: #fbbf24; }
+  :global(.wv-log__line--error) { color: #f87171; }
+</style>

@@ -1,0 +1,430 @@
+---
+import { routePath } from '../lib/routes';
+
+interface Props {
+  defaultName?: string;
+}
+
+const { defaultName = 'Joseph A.' } = Astro.props;
+---
+
+<header class="app-header">
+  <a href={routePath('/mi-perfil')} class="app-header__user" aria-label="Mi Perfil UAX">
+    <div class="app-header__avatar-wrap">
+      <img
+        id="uax-header-avatar"
+        src="/images/avatar-joseph.jpg"
+        alt="Avatar del estudiante"
+        class="app-header__avatar"
+      />
+    </div>
+    <div class="app-header__greeting">
+      <span class="app-header__sub">Bienvenido</span>
+      <strong id="uax-header-name" class="app-header__name">{defaultName}</strong>
+    </div>
+  </a>
+
+  <div class="app-header__actions">
+    <button
+      type="button"
+      id="uax-tts-btn"
+      class="app-header__icon-btn app-header__icon-btn--live"
+      aria-label="Escuchar resumen por voz"
+      title="Leer avisos por voz"
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+        <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+        <circle cx="12" cy="12" r="2" fill="currentColor" />
+        <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" />
+        <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" />
+      </svg>
+    </button>
+
+    <button
+      type="button"
+      id="uax-notif-btn"
+      class="app-header__icon-btn app-header__icon-btn--bell"
+      aria-label="Notificaciones"
+      title="Notificaciones"
+    >
+      <span id="uax-notif-dot" class="app-header__bell-dot" hidden></span>
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+      </svg>
+    </button>
+  </div>
+</header>
+
+<div id="uax-notif-sheet" class="uax-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="uax-notif-title">
+  <div class="uax-sheet">
+    <div class="notif-sheet__head">
+      <h2 id="uax-notif-title">Avisos recientes</h2>
+      <button type="button" id="uax-notif-close" class="notif-sheet__close" aria-label="Cerrar avisos">✕</button>
+    </div>
+    <ul id="uax-notif-list" class="notif-sheet__list">
+      <li class="notif-sheet__item">
+        <span class="notif-sheet__dot notif-sheet__dot--red"></span>
+        <div>
+          <strong>Ficha de Práctica 4 vence hoy 7:30</strong>
+          <p>Cálculo II · Sube tu archivo en formato PDF antes de la hora límite.</p>
+        </div>
+      </li>
+      <li class="notif-sheet__item">
+        <span class="notif-sheet__dot notif-sheet__dot--blue"></span>
+        <div>
+          <strong>Próxima clase en 15 min — Aula B-402</strong>
+          <p>Cálculo Diferencial e Integral con Wilber Sonco Candia.</p>
+        </div>
+      </li>
+      <li class="notif-sheet__item">
+        <span class="notif-sheet__dot notif-sheet__dot--green"></span>
+        <div>
+          <strong>Encuesta docente habilitada</strong>
+          <p>Disponible en el módulo ERP hasta el cierre de semana.</p>
+        </div>
+      </li>
+    </ul>
+    <div class="notif-sheet__footer">
+      <a href={routePath('/tareas')} class="notif-sheet__cta">Ver tareas pendientes</a>
+    </div>
+  </div>
+</div>
+
+<script>
+  import {
+    authMe,
+    computeNextClassFromSchedule,
+    getAulaGeneral,
+    getCachedUserSummary,
+    getErpSchedule,
+    isAuthenticated,
+  } from '../lib/api';
+  import { loadUaxState } from '../lib/storage';
+  import { playCachedWelcomeVoice, playNextClassFromPack } from '../lib/tts';
+
+  async function initHeader() {
+    let state = await loadUaxState();
+    const nameEl = document.getElementById('uax-header-name');
+    const avatarEl = document.getElementById('uax-header-avatar') as HTMLImageElement | null;
+    const bellDot = document.getElementById('uax-notif-dot');
+    const notifList = document.getElementById('uax-notif-list');
+
+    const applyProfileHeader = () => {
+      if (nameEl && state.profile.name.trim()) {
+        nameEl.textContent = state.profile.name.trim();
+      }
+      if (avatarEl && state.profile.avatarDataUrl) {
+        avatarEl.src = state.profile.avatarDataUrl;
+      }
+    };
+    applyProfileHeader();
+
+    let nextClassInfo: {
+      course: string;
+      room: string;
+      start24: string;
+      end24: string;
+      salonKey: string;
+      sentence: string;
+    } = {
+      course: 'Cálculo II',
+      room: 'A-303',
+      start24: '',
+      end24: '',
+      salonKey: '',
+      sentence: '',
+    };
+
+    if (await isAuthenticated()) {
+      const cachedMe = await getCachedUserSummary();
+      if (!cachedMe) {
+        authMe()
+          .then(async () => {
+            state = await loadUaxState();
+            applyProfileHeader();
+          })
+          .catch(() => {});
+      }
+
+      getErpSchedule()
+        .then(({ data }) => {
+          const next = computeNextClassFromSchedule(data.classes || []);
+          if (next) {
+            const displayName = state.profile.firstName?.trim() || state.profile.name.trim() || 'Joseph';
+            nextClassInfo = {
+              course: next.course,
+              room: next.room,
+              start24: next.start_24,
+              end24: next.end_24,
+              salonKey: next.salon_key,
+              sentence: `Hola ${displayName}. ${next.label}: ${next.course} en el aula ${next.room}.`,
+            };
+          }
+        })
+        .catch(() => {});
+
+      getAulaGeneral('notifications')
+        .then(({ data }) => {
+          const unread = data.unreadcount ?? 0;
+          if (bellDot) bellDot.hidden = unread <= 0;
+          const items = Array.isArray(data.notifications) ? data.notifications : [];
+          if (notifList && items.length > 0) {
+            notifList.innerHTML = '';
+            for (const n of items.slice(0, 6)) {
+              const li = document.createElement('li');
+              li.className = 'notif-sheet__item';
+              const dot = document.createElement('span');
+              dot.className = `notif-sheet__dot ${n.read ? 'notif-sheet__dot--blue' : 'notif-sheet__dot--red'}`;
+              const box = document.createElement('div');
+              const strong = document.createElement('strong');
+              strong.textContent = n.shortenedsubject || n.subject || 'Aviso del Aula Virtual';
+              const p = document.createElement('p');
+              p.textContent =
+                (n.smallmessage || n.fullmessage || n.timecreatedpretty || 'Nueva notificación')
+                  .replace(/<[^>]+>/g, '')
+                  .slice(0, 140);
+              box.appendChild(strong);
+              box.appendChild(p);
+              li.appendChild(dot);
+              li.appendChild(box);
+              notifList.appendChild(li);
+            }
+          }
+        })
+        .catch(() => {});
+    }
+
+    const ttsBtn = document.getElementById('uax-tts-btn');
+    ttsBtn?.addEventListener('click', async () => {
+      const displayName = state.profile.firstName?.trim() || state.profile.name.trim() || 'Joseph';
+      ttsBtn.classList.add('is-speaking');
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', { detail: 'Reproduciendo resumen por voz...' })
+      );
+      const fallback =
+        nextClassInfo.sentence ||
+        `Hola ${displayName}. Tu próxima clase es ${nextClassInfo.course}.`;
+      const played = await playNextClassFromPack({
+        courseName: nextClassInfo.course,
+        start24: nextClassInfo.start24,
+        end24: nextClassInfo.end24,
+        room: nextClassInfo.room,
+        salonKey: nextClassInfo.salonKey,
+        fallbackText: fallback,
+      });
+      if (!played) {
+        await playCachedWelcomeVoice();
+      }
+      setTimeout(() => ttsBtn.classList.remove('is-speaking'), 1800);
+    });
+
+    const notifBtn = document.getElementById('uax-notif-btn');
+    const sheet = document.getElementById('uax-notif-sheet');
+    const closeBtn = document.getElementById('uax-notif-close');
+
+    notifBtn?.addEventListener('click', () => sheet?.classList.add('is-open'));
+    closeBtn?.addEventListener('click', () => sheet?.classList.remove('is-open'));
+    sheet?.addEventListener('click', (e) => {
+      if (e.target === sheet) sheet.classList.remove('is-open');
+    });
+  }
+
+  initHeader();
+</script>
+
+<style>
+  .app-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .app-header__user {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+
+  .app-header__avatar-wrap {
+    width: 44px;
+    height: 44px;
+    border-radius: 9999px;
+    padding: 2px;
+    background: linear-gradient(135deg, #5d67ff, #3b47cc);
+    flex-shrink: 0;
+  }
+
+  .app-header__avatar {
+    width: 100%;
+    height: 100%;
+    border-radius: 9999px;
+    object-fit: cover;
+    display: block;
+    background: #141c33;
+  }
+
+  .app-header__greeting {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .app-header__sub {
+    font-size: 0.76rem;
+    color: #9ba6c2;
+    line-height: 1.15;
+  }
+
+  .app-header__name {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .app-header__actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .app-header__icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 9999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    transition: transform 0.16s ease, opacity 0.16s ease;
+  }
+
+  .app-header__icon-btn:active {
+    transform: scale(0.92);
+  }
+
+  .app-header__icon-btn--live {
+    background-color: var(--color-danger);
+    box-shadow: 0 4px 16px rgba(245, 20, 20, 0.38);
+  }
+
+  .app-header__icon-btn--live.is-speaking {
+    animation: pulseLive 1s ease-in-out infinite;
+  }
+
+  .app-header__icon-btn--bell {
+    position: relative;
+    background-color: #1f273d;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .app-header__bell-dot {
+    position: absolute;
+    top: 7px;
+    right: 8px;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #ef4444;
+    border: 1.5px solid #1f273d;
+  }
+
+  .app-header__bell-dot[hidden] {
+    display: none;
+  }
+
+  @keyframes pulseLive {
+    0%, 100% {
+      box-shadow: 0 0 0 0 rgba(245, 20, 20, 0.55);
+    }
+    50% {
+      box-shadow: 0 0 0 8px rgba(245, 20, 20, 0);
+    }
+  }
+
+  .notif-sheet__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .notif-sheet__head h2 {
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+
+  .notif-sheet__close {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+    font-size: 0.9rem;
+  }
+
+  .notif-sheet__list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  :global(.notif-sheet__item) {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  :global(.notif-sheet__item strong) {
+    display: block;
+    font-size: 0.86rem;
+    margin-bottom: 2px;
+  }
+
+  :global(.notif-sheet__item p) {
+    font-size: 0.78rem;
+    color: #94a3b8;
+  }
+
+  :global(.notif-sheet__dot) {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    margin-top: 5px;
+    flex-shrink: 0;
+  }
+
+  :global(.notif-sheet__dot--red) { background: #ef4444; }
+  :global(.notif-sheet__dot--blue) { background: #4a80ff; }
+  :global(.notif-sheet__dot--green) { background: #3ae39c; }
+
+  .notif-sheet__footer {
+    margin-top: 16px;
+  }
+
+  .notif-sheet__cta {
+    display: block;
+    width: 100%;
+    text-align: center;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--color-primary);
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 0.88rem;
+  }
+</style>

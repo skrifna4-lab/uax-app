@@ -1,0 +1,278 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AppHeader from '../components/AppHeader.astro';
+import ModuleBanner from '../components/ModuleBanner.astro';
+import { COURSES } from '../lib/api';
+---
+
+<BaseLayout title="Horario" theme="dark" showBottomNav={true}>
+  <AppHeader />
+  <ModuleBanner title="Horario Académico" subtitle="Sincronizado con Erp UAC · Modo offline disponible" badge="ERP UAC" />
+
+  <div class="sch-toolbar">
+    <div class="sch-days" role="tablist" aria-label="Filtrar por día">
+      <button type="button" class="sch-day is-active" data-day="all">Todos</button>
+      <button type="button" class="sch-day" data-day="lunes">Lun</button>
+      <button type="button" class="sch-day" data-day="martes">Mar</button>
+      <button type="button" class="sch-day" data-day="miercoles">Mié</button>
+      <button type="button" class="sch-day" data-day="jueves">Jue</button>
+      <button type="button" class="sch-day" data-day="viernes">Vie</button>
+      <button type="button" class="sch-day" data-day="sabado">Sáb</button>
+    </div>
+    <button type="button" id="uax-sch-refresh" class="sch-refresh">↻</button>
+  </div>
+
+  <p id="uax-sch-meta" class="sch-meta" hidden></p>
+
+  <div id="uax-schedule-list" class="schedule-list"></div>
+</BaseLayout>
+
+<script>
+  import { COURSES, getErpSchedule, hasCachedKey, isAuthenticated, type ErpScheduleClass } from '../lib/api';
+  import { playNextClassFromPack } from '../lib/tts';
+
+  const listEl = document.getElementById('uax-schedule-list');
+  const metaEl = document.getElementById('uax-sch-meta');
+  const refreshBtn = document.getElementById('uax-sch-refresh') as HTMLButtonElement | null;
+
+  let allClasses: ErpScheduleClass[] = [];
+  let selectedDay = 'all';
+
+  function normDay(d: string): string {
+    return d.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  function renderSchedule() {
+    if (!listEl) return;
+
+    const filtered = allClasses.filter((c) => {
+      if (selectedDay === 'all') return true;
+      return normDay(c.day).startsWith(selectedDay.slice(0, 3));
+    });
+
+    listEl.innerHTML = '';
+
+    if (filtered.length === 0) {
+      const empty = document.createElement('article');
+      empty.className = 'schedule-card';
+      empty.textContent =
+        allClasses.length === 0
+          ? 'No hay clases registradas en este semestre.'
+          : 'Sin clases programadas para este día.';
+      listEl.appendChild(empty);
+      return;
+    }
+
+    for (const item of filtered) {
+      const card = document.createElement('article');
+      card.className = 'schedule-card';
+
+      const timeBox = document.createElement('div');
+      timeBox.className = 'schedule-card__time';
+      timeBox.textContent = `${item.start} - ${item.end}`;
+
+      const info = document.createElement('div');
+      info.className = 'schedule-card__info';
+
+      const dayBadge = document.createElement('small');
+      dayBadge.className = 'schedule-card__day';
+      dayBadge.textContent = `${item.day} · ${item.type || 'Clase'}`;
+
+      const strong = document.createElement('strong');
+      strong.textContent = item.course;
+
+      const span = document.createElement('span');
+      span.textContent = item.teacher || item.school || 'Docente UAC';
+
+      info.appendChild(dayBadge);
+      info.appendChild(strong);
+      info.appendChild(span);
+
+      const roomBtn = document.createElement('button');
+      roomBtn.type = 'button';
+      roomBtn.className = 'schedule-card__room';
+      roomBtn.title = 'Tocar para escuchar clase y aula por voz';
+      roomBtn.textContent = item.room || item.section || 'Aula';
+      roomBtn.addEventListener('click', () => {
+        void playNextClassFromPack({
+          courseName: item.course,
+          start24: item.start_24,
+          end24: item.end_24,
+          room: item.room,
+          salonKey: item.salon_key,
+          fallbackText: `Tienes ${item.course} de ${item.start} a ${item.end} en el aula ${item.room || 'asignada'}.`,
+        });
+      });
+
+      card.appendChild(timeBox);
+      card.appendChild(info);
+      card.appendChild(roomBtn);
+      listEl.appendChild(card);
+    }
+  }
+
+  async function loadSchedule(forceRefresh = false) {
+    if (!(await isAuthenticated())) {
+      if (listEl) {
+        listEl.innerHTML = COURSES.map(
+          (course) =>
+            `<article class="schedule-card"><div class="schedule-card__time">${course.scheduleShort}</div><div class="schedule-card__info"><strong>${course.name}</strong><span>${course.professor}</span></div><span class="schedule-card__room">${course.room}</span></article>`
+        ).join('');
+      }
+      return;
+    }
+
+    const setLoading = (show: boolean, text?: string) =>
+      window.dispatchEvent(new CustomEvent('uax:loading', { detail: { show, text } }));
+    const hasSch = await hasCachedKey('erp:schedule:current');
+    if (forceRefresh || !hasSch) {
+      setLoading(true, 'Cargando horario académico...');
+    }
+
+    if (refreshBtn) refreshBtn.disabled = true;
+    try {
+      const { data, fromCache } = await getErpSchedule({ refresh: forceRefresh });
+      allClasses = data.classes || [];
+      if (metaEl) {
+        metaEl.hidden = false;
+        metaEl.textContent = `Semestre ${data.semester || 'actual'} · ${allClasses.length} sesiones${fromCache ? ' (caché)' : ''}`;
+      }
+      renderSchedule();
+    } catch (err) {
+      if (forceRefresh) {
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', {
+            detail: err instanceof Error ? err.message : 'No se pudo cargar el horario',
+          })
+        );
+      }
+    } finally {
+      setLoading(false);
+      if (refreshBtn) refreshBtn.disabled = false;
+    }
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.sch-day').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.sch-day').forEach((b) => b.classList.remove('is-active'));
+      btn.classList.add('is-active');
+      selectedDay = btn.dataset.day || 'all';
+      renderSchedule();
+    });
+  });
+
+  refreshBtn?.addEventListener('click', () => loadSchedule(true));
+  loadSchedule(false);
+</script>
+
+<style>
+  .sch-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .sch-days {
+    flex: 1;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+  }
+
+  .sch-day {
+    padding: 6px 11px;
+    border-radius: 999px;
+    background: #12182c;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #94a3b8;
+    font-size: 0.74rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .sch-day.is-active {
+    background: var(--color-primary);
+    border-color: transparent;
+    color: #ffffff;
+  }
+
+  .sch-refresh {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    background: rgba(74, 128, 255, 0.16);
+    color: #93c5fd;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .sch-meta {
+    font-size: 0.74rem;
+    color: #94a3b8;
+    margin-bottom: 10px;
+  }
+
+  .schedule-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  :global(.schedule-card) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    border-radius: 16px;
+    background: #12182c;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.84rem;
+    color: #cbd5e1;
+  }
+
+  :global(.schedule-card__time) {
+    min-width: 70px;
+    padding: 8px 6px;
+    border-radius: 10px;
+    background: rgba(74, 128, 255, 0.14);
+    color: #8ab4ff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  :global(.schedule-card__info) {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  :global(.schedule-card__day) {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #3ae39c;
+  }
+
+  :global(.schedule-card__info strong) {
+    font-size: 0.92rem;
+    color: #ffffff;
+  }
+
+  :global(.schedule-card__info span) {
+    font-size: 0.74rem;
+    color: #94a3b8;
+  }
+
+  :global(.schedule-card__room) {
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: var(--color-indigo-pill);
+    color: #ffffff;
+    font-size: 0.74rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+</style>

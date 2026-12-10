@@ -1,0 +1,510 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AppHeader from '../components/AppHeader.astro';
+import ModuleBanner from '../components/ModuleBanner.astro';
+---
+
+<BaseLayout title="Notas" theme="dark" showBottomNav={true}>
+  <AppHeader />
+  <ModuleBanner title="Reporte de Notas ERP" subtitle="Aportes AP1–AP3, Fórmula y Promedio en vivo" badge="ERP UAC" />
+
+  <div class="grades-summary" id="uax-grades-summary">
+    <div class="grades-summary__left">
+      <strong id="uax-grades-sem">Consultando notas en vivo...</strong>
+      <p id="uax-grades-avg">PPAE / PSA</p>
+    </div>
+    <div class="grades-summary__actions">
+      <select id="uax-grades-semester" class="grades-sem-select" aria-label="Seleccionar semestre" hidden></select>
+      <button type="button" id="uax-grades-refresh" class="grades-refresh">↻ Actualizar</button>
+    </div>
+  </div>
+
+  <div id="uax-grades-grid" class="grades-grid">
+    <article class="grade-card grade-card--skeleton" aria-hidden="true">
+      <div class="sk-line sk-w45"></div>
+      <div class="sk-line sk-w75"></div>
+      <div class="sk-line sk-w90"></div>
+    </article>
+    <article class="grade-card grade-card--skeleton" aria-hidden="true">
+      <div class="sk-line sk-w40"></div>
+      <div class="sk-line sk-w65"></div>
+      <div class="sk-line sk-w85"></div>
+    </article>
+  </div>
+</BaseLayout>
+
+<script>
+  import { authMe, getErpGrades, isAuthenticated, type ErpGradeCourse } from '../lib/api';
+
+  const gridEl = document.getElementById('uax-grades-grid');
+  const semEl = document.getElementById('uax-grades-sem');
+  const avgEl = document.getElementById('uax-grades-avg');
+  const semSelect = document.getElementById('uax-grades-semester') as HTMLSelectElement | null;
+  const refreshBtn = document.getElementById('uax-grades-refresh') as HTMLButtonElement | null;
+
+  let currentSemester = '';
+
+  function formatCell(val: string | number | undefined): string {
+    const s = val !== undefined && val !== null ? String(val).trim() : '';
+    return s || '—';
+  }
+
+  function renderGrades(courses: ErpGradeCourse[]) {
+    if (!gridEl) return;
+    gridEl.innerHTML = '';
+
+    if (courses.length === 0) {
+      const empty = document.createElement('article');
+      empty.className = 'grade-card';
+      empty.textContent = 'No hay registros de notas disponibles en este semestre.';
+      gridEl.appendChild(empty);
+      return;
+    }
+
+    for (const c of courses) {
+      const card = document.createElement('article');
+      card.className = 'grade-card';
+
+      const head = document.createElement('div');
+      head.className = 'grade-card__head';
+
+      const left = document.createElement('div');
+      left.className = 'grade-card__left';
+
+      const metaParts = [
+        c.code || 'UAC',
+        c.credits !== undefined && String(c.credits).trim() ? `${c.credits} cr.` : '',
+        c.shift ? `Tur. ${c.shift}` : '',
+        c.section ? `Secc. ${c.section}` : '',
+      ].filter(Boolean);
+
+      const code = document.createElement('span');
+      code.className = 'grade-card__code';
+      code.textContent = metaParts.join(' · ');
+
+      const h2 = document.createElement('h2');
+      h2.textContent = c.name;
+
+      const teacher = document.createElement('p');
+      teacher.className = 'grade-card__teacher';
+      teacher.textContent = c.teacher ? `Docente: ${c.teacher}` : 'Docente no especificado';
+
+      left.appendChild(code);
+      left.appendChild(h2);
+      left.appendChild(teacher);
+
+      const finalNum = Number.parseFloat(String(c.final ?? ''));
+      const ap3Pending =
+        c.ap3_pending ??
+        (!formatCell(c.notas_por_aporte?.ap3?.prom ?? c.contributions?.[2]?.average).replace('—', '') &&
+          !formatCell(c.notas_por_aporte?.ap3?.pa ?? c.contributions?.[2]?.pa).replace('—', ''));
+
+      const scoreBox = document.createElement('div');
+      scoreBox.className = 'grade-card__score-wrap';
+
+      const score = document.createElement('strong');
+      score.className = `grade-card__score${
+        Number.isFinite(finalNum) && finalNum >= 13.5
+          ? ' is-pass'
+          : ap3Pending
+            ? ' is-progress'
+            : ' is-warn'
+      }`;
+      score.textContent = c.final !== undefined && String(c.final).trim() !== '' ? String(c.final) : '—';
+
+      const scoreLbl = document.createElement('span');
+      scoreLbl.className = 'grade-card__score-lbl';
+      scoreLbl.textContent = ap3Pending ? 'Parcial' : 'Final';
+
+      scoreBox.appendChild(score);
+      scoreBox.appendChild(scoreLbl);
+
+      head.appendChild(left);
+      head.appendChild(scoreBox);
+      card.appendChild(head);
+
+      // Grilla oficial APORTE 01 / APORTE 02 / APORTE 03 (PA + PROM)
+      const ap1 = c.notas_por_aporte?.ap1 || {
+        pa: c.contributions?.[0]?.pa,
+        prom: c.contributions?.[0]?.average,
+      };
+      const ap2 = c.notas_por_aporte?.ap2 || {
+        pa: c.contributions?.[1]?.pa,
+        prom: c.contributions?.[1]?.average,
+      };
+      const ap3 = c.notas_por_aporte?.ap3 || {
+        pa: c.contributions?.[2]?.pa,
+        prom: c.contributions?.[2]?.average,
+      };
+
+      const apGrid = document.createElement('div');
+      apGrid.className = 'grade-ap-grid';
+      [
+        { title: 'APORTE 01', data: ap1 },
+        { title: 'APORTE 02', data: ap2 },
+        { title: 'APORTE 03', data: ap3 },
+      ].forEach((ap) => {
+        const cell = document.createElement('div');
+        cell.className = 'grade-ap-cell';
+
+        const lbl = document.createElement('span');
+        lbl.className = 'grade-ap-cell__title';
+        lbl.textContent = ap.title;
+
+        const promVal = formatCell(ap.data?.prom);
+        const paVal = formatCell(ap.data?.pa);
+
+        const val = document.createElement('strong');
+        val.className = 'grade-ap-cell__prom';
+        val.textContent = promVal;
+
+        const sub = document.createElement('small');
+        sub.className = 'grade-ap-cell__pa';
+        sub.textContent = `PA: ${paVal}`;
+
+        cell.appendChild(lbl);
+        cell.appendChild(val);
+        cell.appendChild(sub);
+        apGrid.appendChild(cell);
+      });
+      card.appendChild(apGrid);
+
+      // Fórmula + meta de aprobación en AP03
+      if (c.formula || (ap3Pending && c.needed_ap3 !== undefined && c.needed_ap3 !== null)) {
+        const foot = document.createElement('div');
+        foot.className = 'grade-card__foot';
+
+        if (c.formula) {
+          const fSpan = document.createElement('code');
+          fSpan.className = 'grade-formula';
+          fSpan.textContent = `Fórmula: ${c.formula}`;
+          foot.appendChild(fSpan);
+        }
+
+        if (ap3Pending && typeof c.needed_ap3 === 'number') {
+          const needSpan = document.createElement('span');
+          needSpan.className = `grade-needed${c.needed_ap3 > 20 ? ' is-hard' : c.needed_ap3 <= 11 ? ' is-easy' : ''}`;
+          needSpan.textContent =
+            c.needed_ap3 > 20
+              ? `Necesitas ${c.needed_ap3} en AP3`
+              : c.needed_ap3 <= 0
+                ? 'Aprobado con cualquier AP3 ✓'
+                : `Meta AP3 (≥14): ${c.needed_ap3}`;
+          foot.appendChild(needSpan);
+        }
+
+        card.appendChild(foot);
+      }
+
+      gridEl.appendChild(card);
+    }
+  }
+
+  function syncSemesterSelect(semesters: string[] | undefined, active: string) {
+    if (!semSelect) return;
+    if (!Array.isArray(semesters) || semesters.length === 0) {
+      semSelect.hidden = true;
+      return;
+    }
+    semSelect.hidden = false;
+    semSelect.innerHTML = semesters
+      .map(
+        (s) =>
+          `<option value="${s.replace(/"/g, '&quot;')}"${s === active ? ' selected' : ''}>${s}</option>`
+      )
+      .join('');
+  }
+
+  async function loadGrades(forceRefresh = false, semester?: string) {
+    if (!(await isAuthenticated())) {
+      if (semEl) semEl.textContent = 'Inicia sesión para consultar tus notas';
+      renderGrades([]);
+      return;
+    }
+
+    if (refreshBtn) {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = 'Consultando ERP...';
+    }
+
+    try {
+      const [gradesRes, meRes] = await Promise.allSettled([
+        getErpGrades({ semester: semester || currentSemester || undefined, refresh: forceRefresh }),
+        authMe(false),
+      ]);
+
+      if (meRes.status === 'fulfilled' && avgEl) {
+        const u = meRes.value.user;
+        avgEl.textContent = `PPAE: ${u.promedio_ppae || '-'} · PSA: ${u.promedio_psa || '-'}`;
+      }
+
+      if (gradesRes.status === 'fulfilled') {
+        const { data } = gradesRes.value;
+        currentSemester = data.semester || currentSemester;
+        syncSemesterSelect(data.semesters, currentSemester);
+        if (semEl) {
+          semEl.textContent = `Semestre ${data.semester || 'actual'} · ${(data.courses || []).length} cursos (ERP en vivo)`;
+        }
+        renderGrades(data.courses || []);
+      } else {
+        throw gradesRes.reason;
+      }
+    } catch (err) {
+      if (semEl) semEl.textContent = 'Error consultando notas del ERP';
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: err instanceof Error ? err.message : 'No se pudieron actualizar las notas',
+        })
+      );
+    } finally {
+      if (refreshBtn) {
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = '↻ Actualizar';
+      }
+    }
+  }
+
+  semSelect?.addEventListener('change', () => {
+    currentSemester = semSelect.value;
+    void loadGrades(true, currentSemester);
+  });
+
+  refreshBtn?.addEventListener('click', () => loadGrades(true));
+  loadGrades(false);
+</script>
+
+<style>
+  .grades-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 15px;
+    background: linear-gradient(135deg, #162246 0%, #111830 100%);
+    border: 1px solid rgba(74, 128, 255, 0.3);
+    margin-bottom: 12px;
+  }
+
+  .grades-summary__left {
+    min-width: 0;
+  }
+
+  .grades-summary__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .grades-summary strong {
+    font-size: 0.85rem;
+    color: #ffffff;
+  }
+
+  .grades-summary p {
+    font-size: 0.74rem;
+    color: #93c5fd;
+  }
+
+  .grades-sem-select {
+    background: #0e162c;
+    border: 1px solid rgba(147, 197, 253, 0.3);
+    color: #e2e8f0;
+    border-radius: 9px;
+    padding: 6px 8px;
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  .grades-sem-select[hidden] {
+    display: none;
+  }
+
+  .grades-refresh {
+    padding: 7px 11px;
+    border-radius: 10px;
+    background: rgba(74, 128, 255, 0.22);
+    color: #bfdbfe;
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  .grades-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  :global(.grade-card) {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    padding: 15px;
+    border-radius: 16px;
+    background: #12182c;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.84rem;
+    color: #cbd5e1;
+  }
+
+  :global(.grade-card__head) {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  :global(.grade-card__left) {
+    flex: 1;
+    min-width: 0;
+  }
+
+  :global(.grade-card__code) {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #8ab4ff;
+  }
+
+  :global(.grade-card h2) {
+    font-size: 0.96rem;
+    color: #ffffff;
+    margin: 2px 0;
+    line-height: 1.25;
+  }
+
+  :global(.grade-card__teacher) {
+    font-size: 0.74rem;
+    color: #94a3b8;
+  }
+
+  :global(.grade-card__score-wrap) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  :global(.grade-card__score) {
+    width: 48px;
+    height: 44px;
+    border-radius: 13px;
+    background: rgba(58, 227, 156, 0.14);
+    border: 1px solid rgba(58, 227, 156, 0.35);
+    color: #3ae39c;
+    font-size: 1.15rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  :global(.grade-card__score.is-progress) {
+    background: rgba(96, 165, 250, 0.14);
+    border-color: rgba(96, 165, 250, 0.35);
+    color: #93c5fd;
+  }
+
+  :global(.grade-card__score.is-warn) {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(239, 68, 68, 0.35);
+    color: #fca5a5;
+  }
+
+  :global(.grade-card__score-lbl) {
+    font-size: 0.62rem;
+    color: #94a3b8;
+    font-weight: 600;
+  }
+
+  :global(.grade-ap-grid) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  :global(.grade-ap-cell) {
+    padding: 8px 6px;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  :global(.grade-ap-cell__title) {
+    font-size: 0.61rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #94a3b8;
+  }
+
+  :global(.grade-ap-cell__prom) {
+    font-size: 1.02rem;
+    font-weight: 800;
+    color: #f8fafc;
+  }
+
+  :global(.grade-ap-cell__pa) {
+    font-size: 0.66rem;
+    color: #8ab4ff;
+  }
+
+  :global(.grade-card__foot) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  :global(.grade-formula) {
+    font-size: 0.66rem;
+    color: #94a3b8;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  :global(.grade-needed) {
+    padding: 3px 8px;
+    border-radius: 8px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    color: #fcd34d;
+  }
+
+  :global(.grade-needed.is-easy) {
+    background: rgba(58, 227, 156, 0.14);
+    border-color: rgba(58, 227, 156, 0.3);
+    color: #86efac;
+  }
+
+  :global(.grade-needed.is-hard) {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(239, 68, 68, 0.3);
+    color: #fca5a5;
+  }
+
+  .grade-card--skeleton {
+    gap: 10px;
+  }
+
+  .sk-line {
+    height: 12px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .sk-w40 { width: 40%; }
+  .sk-w45 { width: 45%; }
+  .sk-w65 { width: 65%; }
+  .sk-w75 { width: 75%; }
+  .sk-w85 { width: 85%; }
+  .sk-w90 { width: 90%; }
+</style>

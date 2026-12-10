@@ -1,0 +1,2218 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { routePath } from '../lib/routes';
+---
+
+<BaseLayout title="Curso" theme="dark" showBottomNav={true}>
+  <div class="course-shell">
+    <!-- Barra superior fija del curso -->
+    <header class="course-topbar">
+      <div class="course-topbar__left">
+        <a href={routePath('/cursos')} class="course-topbar__back" aria-label="Volver a Mis Cursos">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </a>
+        <div class="course-topbar__titles">
+          <span class="course-topbar__eyebrow">CURSO ACTIVO</span>
+          <strong id="uax-course-topbar-title" class="course-topbar__name">Cargando curso...</strong>
+        </div>
+      </div>
+
+      <div class="course-topbar__actions">
+        <button type="button" id="uax-course-refresh" class="ct-icon-btn" aria-label="Actualizar curso" title="Actualizar en vivo">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+        </button>
+        <button type="button" id="uax-course-voice" class="ct-icon-btn ct-icon-btn--live" aria-label="Escuchar resumen del curso" title="Voz UAX">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+            <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+            <circle cx="12" cy="12" r="2" fill="currentColor" />
+            <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" />
+            <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" />
+          </svg>
+        </button>
+        <a href={routePath('/tareas')} class="ct-icon-btn" aria-label="Ver tareas">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+          </svg>
+        </a>
+      </div>
+    </header>
+
+    <!-- Hero del Curso -->
+    <section id="uax-course-hero" class="course-hero course-hero--emerald">
+      <div class="course-hero__pattern" aria-hidden="true"></div>
+      <div class="course-hero__content">
+        <div class="course-hero__pills">
+          <span id="uax-course-term-pill" class="ch-pill ch-pill--live">• UAC 2026-2</span>
+          <span id="uax-course-sec-pill" class="ch-pill ch-pill--sec">Moodle UAC</span>
+        </div>
+
+        <span id="uax-course-school" class="course-hero__school">ESCUELA PROFESIONAL</span>
+        <h1 id="uax-course-title" class="course-hero__title">Cargando curso...</h1>
+
+        <div class="course-hero__teacher-card">
+          <div id="uax-course-teacher-initials" class="ch-teacher-avatar">UA</div>
+          <div class="ch-teacher-info">
+            <span>DOCENTE DEL CURSO</span>
+            <strong id="uax-course-teacher-name">Sincronizando docente...</strong>
+          </div>
+        </div>
+
+        <div class="course-hero__progress">
+          <div class="ch-progress-head">
+            <span>Progreso del curso</span>
+            <span id="uax-course-progress-pill" class="ch-progress-pill">0% completo</span>
+          </div>
+          <div class="ch-progress-bar">
+            <div id="uax-course-progress-fill" class="ch-progress-bar__fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="course-hero__cta-row">
+          <button type="button" id="uax-course-continue" class="ch-btn ch-btn--primary">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <polygon points="6,4 20,12 6,20" />
+            </svg>
+            Continuar curso
+          </button>
+          <button type="button" id="uax-course-quick-upload" class="ch-btn ch-btn--ghost">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96ZM14 13v4h-4v-4H7l5-5 5 5h-3Z" />
+            </svg>
+            Entrega rápida
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Banner de entrega urgente de este curso (visible si hay tareas pendientes) -->
+    <section id="uax-course-urgent" class="course-urgent" hidden>
+      <div class="cu-top">
+        <div class="cu-left">
+          <span id="uax-cu-badge" class="cu-badge">ALTA</span>
+          <span id="uax-cu-due" class="cu-due"></span>
+        </div>
+        <span class="cu-format">PDF (Moodle)</span>
+      </div>
+      <div class="cu-body">
+        <div class="cu-text">
+          <h2 id="uax-cu-title"></h2>
+          <p id="uax-cu-desc"></p>
+        </div>
+        <a id="uax-cu-upload" href={routePath('/tareas')} class="cu-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96ZM14 13v4h-4v-4H7l5-5 5 5h-3Z" />
+          </svg>
+          Subir
+        </a>
+      </div>
+    </section>
+
+    <!-- Navegación por 5 pestañas -->
+    <div class="course-tabs no-scrollbar" role="tablist" aria-label="Secciones del curso">
+      <button type="button" class="course-tab is-active" data-tab="curso">Curso</button>
+      <button type="button" class="course-tab" data-tab="actividades">Actividades</button>
+      <button type="button" class="course-tab" data-tab="calificaciones">Calificaciones</button>
+      <button type="button" class="course-tab" data-tab="participantes">Participantes</button>
+      <button type="button" class="course-tab" data-tab="competencias">Competencias</button>
+    </div>
+
+    <!-- Contenido dinámico por pestaña -->
+    <div id="uax-tab-curso" class="course-tabpanel">
+      <div id="uax-generalidades-wrap" hidden>
+        <div class="ct-section-head">
+          <h2>GENERALIDADES</h2>
+          <span id="uax-gen-count">0 recursos</span>
+        </div>
+        <div id="uax-gen-list" class="ct-gen-list"></div>
+      </div>
+
+      <div class="ct-section-head">
+        <h2>UNIDADES DE APRENDIZAJE</h2>
+        <button type="button" id="uax-expand-all" class="ct-link-btn">Expandir todo</button>
+      </div>
+      <div id="uax-units-list" class="ct-units-list">
+        <div class="ct-skeleton">Cargando contenido del curso desde Moodle...</div>
+      </div>
+    </div>
+
+    <div id="uax-tab-actividades" class="course-tabpanel" hidden>
+      <div class="ct-section-head">
+        <h2>RESUMEN DE ACTIVIDADES</h2>
+        <span id="uax-act-cat-count">4 categorías</span>
+      </div>
+      <div id="uax-activities-summary" class="ct-units-list">
+        <div class="ct-skeleton">Agrupando cuestionarios, tareas, foros y recursos...</div>
+      </div>
+    </div>
+
+    <div id="uax-tab-calificaciones" class="course-tabpanel" hidden>
+      <div id="uax-grades-user-card" class="ct-user-grade-card">
+        <div id="uax-grades-initials" class="ct-user-circle">UA</div>
+        <div class="ct-user-grade-info">
+          <span>REPORTE DE USUARIO</span>
+          <strong id="uax-grades-student-name">Estudiante UAC</strong>
+        </div>
+        <div class="ct-user-avg-box">
+          <span>PROMEDIO</span>
+          <strong id="uax-grades-avg-val">—</strong>
+        </div>
+      </div>
+
+      <div class="ct-section-head">
+        <h2>ÍTEMS DE CALIFICACIÓN</h2>
+        <span>Escala 0 - 20</span>
+      </div>
+      <div id="uax-course-grades-list" class="ct-grades-list">
+        <div class="ct-skeleton">Cargando calificaciones del curso...</div>
+      </div>
+    </div>
+
+    <div id="uax-tab-participantes" class="course-tabpanel" hidden>
+      <label class="ct-search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="7.5" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input id="uax-part-search" type="search" placeholder="Buscar docente o compañero..." autocomplete="off" />
+      </label>
+
+      <div class="ct-part-chips">
+        <button type="button" class="ct-chip is-active" data-role="all" id="uax-chip-all">Todos (0)</button>
+        <button type="button" class="ct-chip" data-role="teacher" id="uax-chip-teacher">Profesor (0)</button>
+        <button type="button" class="ct-chip" data-role="student" id="uax-chip-student">Estudiantes (0)</button>
+      </div>
+
+      <div id="uax-participants-list" class="ct-participants-list">
+        <div class="ct-skeleton">Cargando lista de participantes...</div>
+      </div>
+    </div>
+
+    <div id="uax-tab-competencias" class="course-tabpanel" hidden>
+      <div class="ct-section-head">
+        <h2>COMPETENCIAS DEL CURSO</h2>
+        <span>Plan curricular</span>
+      </div>
+      <div id="uax-competencies-box" class="ct-comp-box">
+        <div class="ct-skeleton">Cargando competencias desde Moodle...</div>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import {
+    authMe,
+    formatDueDate,
+    getAulaCourseCompetencies,
+    getAulaCourseGrades,
+    getAulaCourseParticipants,
+    getAulaCourseStructure,
+    getAulaRadar,
+    getCachedCourseMetaById,
+    hasCachedKey,
+    isAuthenticated,
+    type AulaCourseGradeItem,
+    type AulaCourseItem,
+    type AulaParticipant,
+    type AulaRadarItem,
+    type AulaStructureActivity,
+    type AulaStructureSection,
+  } from '../lib/api';
+  import { routePath } from '../lib/routes';
+  import { loadUaxState } from '../lib/storage';
+  import { playNextClassFromPack } from '../lib/tts';
+
+  const params = new URLSearchParams(window.location.search);
+  let courseId = Number(params.get('id') || '0');
+  let cachedCourseMeta: Partial<AulaCourseItem> | null = null;
+  try {
+    const raw = sessionStorage.getItem('uax_active_course');
+    if (raw) {
+      const parsed = JSON.parse(raw) as AulaCourseItem;
+      if (!courseId && parsed?.id) courseId = Number(parsed.id);
+      if (Number(parsed?.id) === courseId) cachedCourseMeta = parsed;
+    }
+  } catch {
+    // Ignorar
+  }
+
+  let courseDisplayName = cachedCourseMeta?.name || params.get('name') || `Curso ${courseId || ''}`;
+  let allExpanded = false;
+  let loadedSections: AulaStructureSection[] = [];
+  let courseRadarItems: AulaRadarItem[] = [];
+  let loadedGrades: AulaCourseGradeItem[] = [];
+  let allParticipants: AulaParticipant[] = [];
+  let participantRoleFilter: 'all' | 'teacher' | 'student' = 'all';
+  let currentStudentFullName = '';
+
+  let gradesLoaded = false;
+  let participantsLoaded = false;
+  let competenciesLoaded = false;
+
+  const topTitleEl = document.getElementById('uax-course-topbar-title');
+  const heroEl = document.getElementById('uax-course-hero');
+  const termPillEl = document.getElementById('uax-course-term-pill');
+  const secPillEl = document.getElementById('uax-course-sec-pill');
+  const schoolEl = document.getElementById('uax-course-school');
+  const titleEl = document.getElementById('uax-course-title');
+  const teacherInitEl = document.getElementById('uax-course-teacher-initials');
+  const teacherNameEl = document.getElementById('uax-course-teacher-name');
+  const progressPillEl = document.getElementById('uax-course-progress-pill');
+  const progressFillEl = document.getElementById('uax-course-progress-fill') as HTMLElement | null;
+
+  function initialsFromName(name: string): string {
+    const clean = name.replace(/,/g, ' ').trim();
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return (parts[0] || 'UA').slice(0, 2).toUpperCase();
+  }
+
+  function applyHeroMeta(name: string, rawName?: string, teacher?: string, progress?: number | null) {
+    courseDisplayName = name || courseDisplayName;
+    if (topTitleEl) topTitleEl.textContent = courseDisplayName;
+    if (titleEl) titleEl.textContent = courseDisplayName;
+
+    const raw = rawName || cachedCourseMeta?.shortname || '';
+    const termMatch = raw.match(/(PRE-[A-Z]-\d{4,6})/i) || raw.match(/(\d{4}-[12])/);
+    if (termPillEl) {
+      termPillEl.textContent = termMatch ? `• ${termMatch[1].toUpperCase()}` : '• SEMESTRE ACTIVO';
+    }
+    const secMatch = raw.match(/[-_\s]([0-9]+[A-Z]{1,2})\b/i);
+    if (secPillEl) {
+      secPillEl.textContent = secMatch ? `SECCIÓN ${secMatch[1].toUpperCase()}` : 'AULA VIRTUAL';
+    }
+    if (schoolEl) {
+      schoolEl.textContent = raw.includes('SICUANI') ? 'FILIAL SICUANI • UAC' : 'UNIVERSIDAD ANDINA DEL CUSCO';
+    }
+
+    const teacherClean = teacher?.trim() || cachedCourseMeta?.teacher?.trim() || 'Docente UAC';
+    if (teacherNameEl) teacherNameEl.textContent = teacherClean;
+    if (teacherInitEl) teacherInitEl.textContent = initialsFromName(teacherClean);
+
+    const pct = Math.max(0, Math.min(100, Math.round(progress ?? cachedCourseMeta?.progress ?? 0)));
+    if (progressPillEl) progressPillEl.textContent = `${pct}% completo`;
+    if (progressFillEl) progressFillEl.style.width = `${pct}%`;
+
+    const themeIdx = Math.abs(courseId) % 4;
+    const themes = ['emerald', 'blue', 'purple', 'charcoal'];
+    if (heroEl) {
+      heroEl.className = `course-hero course-hero--${themes[themeIdx]}`;
+    }
+  }
+
+  function buildActivityHref(act: AulaStructureActivity, mode?: 'upload'): string {
+    const q = new URLSearchParams({
+      courseId: String(courseId),
+      cmid: String(act.id),
+      type: act.type || 'assign',
+      title: act.name,
+      courseName: courseDisplayName,
+    });
+    if (mode) q.set('mode', mode);
+    if (act.url) q.set('original', act.url);
+    return routePath(`/actividad?${q.toString()}`);
+  }
+
+  function formatModBadge(type: string, radar?: AulaRadarItem): { label: string; cls: string } {
+    if (radar) {
+      if (radar.state === 'submitted') {
+        return { label: radar.grade ? 'Calificado ✓' : 'Entregado ✓', cls: 'is-green' };
+      }
+      if (radar.state === 'draft') {
+        return { label: 'Borrador', cls: 'is-amber' };
+      }
+      if (radar.state === 'ready') {
+        return {
+          label: radar.due_12h || radar.due ? radar.urgency.toUpperCase() : 'No entregado',
+          cls: 'is-red',
+        };
+      }
+      if (radar.state === 'closed_overdue') return { label: 'Vencido', cls: 'is-amber' };
+    }
+    const map: Record<string, { label: string; cls: string }> = {
+      resource: { label: 'PDF', cls: 'is-cyan' },
+      folder: { label: 'Carpeta', cls: 'is-cyan' },
+      page: { label: 'Página', cls: 'is-cyan' },
+      book: { label: 'Libro', cls: 'is-cyan' },
+      assign: { label: 'Tarea', cls: 'is-pink' },
+      quiz: { label: 'Quiz', cls: 'is-purple' },
+      forum: { label: 'Foro', cls: 'is-indigo' },
+      googlemeet: { label: 'Meet', cls: 'is-green' },
+      url: { label: 'Link', cls: 'is-slate' },
+    };
+    return map[type] || { label: type.toUpperCase(), cls: 'is-slate' };
+  }
+
+  function renderCourseUrgentBanner() {
+    const urgentBox = document.getElementById('uax-course-urgent');
+    if (!urgentBox) return;
+    // Estricto: solo tareas pendientes o borrador, nunca entregadas
+    const pending = courseRadarItems.filter(
+      (i) => i.state === 'ready' || i.state === 'draft'
+    );
+    const priority: Record<string, number> = { critica: 0, alta: 1, media: 2, normal: 3 };
+    pending.sort((a, b) => (priority[a.urgency] ?? 9) - (priority[b.urgency] ?? 9));
+    const top = pending[0];
+
+    if (!top) {
+      urgentBox.hidden = true;
+      return;
+    }
+
+    urgentBox.hidden = false;
+    const badgeEl = document.getElementById('uax-cu-badge');
+    const dueEl = document.getElementById('uax-cu-due');
+    const titleNode = document.getElementById('uax-cu-title');
+    const descEl = document.getElementById('uax-cu-desc');
+    const uploadLink = document.getElementById('uax-cu-upload') as HTMLAnchorElement | null;
+
+    if (badgeEl) badgeEl.textContent = top.delivery_label?.toUpperCase() || top.urgency.toUpperCase();
+    if (dueEl) dueEl.textContent = top.due_12h || (top.due ? formatDueDate(top.due) : 'Sin fecha límite');
+    if (titleNode) titleNode.textContent = top.title;
+    if (descEl) descEl.textContent = top.intro || top.status || 'Entrega abierta en Moodle UAC';
+    if (uploadLink) {
+      const q = new URLSearchParams({
+        courseId: String(courseId),
+        cmid: String(top.activity_id),
+        type: 'assign',
+        mode: 'upload',
+        title: top.title,
+        courseName: courseDisplayName,
+      });
+      uploadLink.href = routePath(`/actividad?${q.toString()}`);
+    }
+  }
+
+  function renderSectionsTab() {
+    const genWrap = document.getElementById('uax-generalidades-wrap');
+    const genCount = document.getElementById('uax-gen-count');
+    const genList = document.getElementById('uax-gen-list');
+    const unitsList = document.getElementById('uax-units-list');
+    if (!unitsList || !genList || !genWrap) return;
+
+    const radarByCmid = new Map<number, AulaRadarItem>();
+    for (const r of courseRadarItems) radarByCmid.set(r.activity_id, r);
+
+    const getActs = (sec: AulaStructureSection): AulaStructureActivity[] =>
+      Array.isArray(sec.activities) ? sec.activities : Array.isArray(sec.modules) ? sec.modules : [];
+
+    const generalSection = loadedSections.find(
+      (s, idx) => s.section === 0 || (idx === 0 && /generalidades/i.test(s.name))
+    );
+    const unitSections = loadedSections.filter((s) => s !== generalSection);
+
+    const genActs = generalSection ? getActs(generalSection) : [];
+    if (genActs.length > 0) {
+      genWrap.hidden = false;
+      if (genCount) genCount.textContent = `${genActs.length} ${genActs.length === 1 ? 'recurso' : 'recursos'}`;
+      genList.innerHTML = '';
+
+      for (const act of genActs) {
+        const a = document.createElement('a');
+        a.className = 'ct-gen-card';
+        a.href = buildActivityHref(act);
+
+        const iconBox = document.createElement('div');
+        iconBox.className = `ct-gen-icon ct-gen-icon--${act.type}`;
+        iconBox.innerHTML =
+          act.type === 'forum'
+            ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
+            : act.type === 'url'
+              ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>'
+              : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+
+        const mid = document.createElement('div');
+        mid.className = 'ct-gen-mid';
+        const strong = document.createElement('strong');
+        strong.textContent = act.name;
+        const small = document.createElement('span');
+        small.textContent =
+          act.description ||
+          (act.type === 'resource' ? 'Documento PDF / Recurso' : act.type === 'forum' ? 'Foro del curso' : 'Recurso del curso');
+        mid.appendChild(strong);
+        mid.appendChild(small);
+
+        const right = document.createElement('span');
+        right.className = 'ct-gen-ver';
+        right.textContent = 'Ver ›';
+
+        a.appendChild(iconBox);
+        a.appendChild(mid);
+        a.appendChild(right);
+        genList.appendChild(a);
+      }
+    } else {
+      genWrap.hidden = true;
+    }
+
+    unitsList.innerHTML = '';
+    if (unitSections.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'ct-skeleton';
+      empty.textContent = 'No se encontraron unidades publicadas para este curso.';
+      unitsList.appendChild(empty);
+      return;
+    }
+
+    const unitThemes = ['blue', 'purple', 'emerald'];
+
+    unitSections.forEach((sec, idx) => {
+      const acts = getActs(sec);
+      const theme = unitThemes[idx % unitThemes.length];
+      const numLabel = String(idx + 1).padStart(2, '0');
+      const hasUrgent = acts.some((a) => {
+        const r = radarByCmid.get(a.id);
+        return r && (r.state === 'ready' || r.state === 'draft');
+      });
+      const defaultOpen = allExpanded || hasUrgent || idx === unitSections.length - 1;
+
+      const card = document.createElement('div');
+      card.className = `ct-unit-card ct-unit-card--${theme}${defaultOpen ? ' is-open' : ''}`;
+
+      const headBtn = document.createElement('button');
+      headBtn.type = 'button';
+      headBtn.className = 'ct-unit-head';
+
+      const numBox = document.createElement('div');
+      numBox.className = 'ct-unit-num';
+      numBox.textContent = numLabel;
+
+      const headText = document.createElement('div');
+      headText.className = 'ct-unit-head-text';
+
+      const tag = document.createElement('span');
+      tag.className = 'ct-unit-tag';
+      tag.textContent = `UNIDAD ${idx + 1}${hasUrgent ? ' • EN CURSO' : ''} • ${acts.length} elementos`;
+
+      const titleH3 = document.createElement('h3');
+      titleH3.textContent = sec.name;
+
+      headText.appendChild(tag);
+      headText.appendChild(titleH3);
+
+      const chev = document.createElement('span');
+      chev.className = 'ct-unit-chev';
+      chev.textContent = '⌄';
+
+      headBtn.appendChild(numBox);
+      headBtn.appendChild(headText);
+      headBtn.appendChild(chev);
+
+      const body = document.createElement('div');
+      body.className = 'ct-unit-body';
+      body.hidden = !defaultOpen;
+
+      if (acts.length === 0) {
+        const emptyRow = document.createElement('div');
+        emptyRow.className = 'ct-act-empty';
+        emptyRow.textContent = 'Sin materiales publicados en esta unidad.';
+        body.appendChild(emptyRow);
+      } else {
+        for (const act of acts) {
+          const r = radarByCmid.get(act.id);
+          const badge = formatModBadge(act.type, r);
+
+          const row = document.createElement('a');
+          row.className = `ct-act-row${r && (r.state === 'ready' || r.state === 'draft') ? ' is-urgent' : ''}`;
+          row.href = buildActivityHref(act);
+
+          const left = document.createElement('div');
+          left.className = 'ct-act-left';
+
+          const actTitle = document.createElement('strong');
+          actTitle.textContent = act.name;
+          left.appendChild(actTitle);
+
+          const subParts: string[] = [];
+          if (act.subsection) subParts.push(act.subsection);
+          if (r?.due) subParts.push(`Entrega: ${formatDueDate(r.due)}`);
+          else if (act.due) subParts.push(`Vence: ${act.due}`);
+          else if (act.dates?.length) subParts.push(act.dates[0]);
+          else subParts.push(act.type === 'resource' ? 'Recurso / Archivo' : 'Actividad Moodle');
+
+          const sub = document.createElement('span');
+          sub.textContent = subParts.join(' · ');
+          left.appendChild(sub);
+
+          const pill = document.createElement('span');
+          pill.className = `ct-mod-pill ${badge.cls}`;
+          pill.textContent = badge.label;
+
+          row.appendChild(left);
+          row.appendChild(pill);
+          body.appendChild(row);
+        }
+      }
+
+      headBtn.addEventListener('click', () => {
+        const nextOpen = body.hidden;
+        body.hidden = !nextOpen;
+        card.classList.toggle('is-open', nextOpen);
+      });
+
+      card.appendChild(headBtn);
+      card.appendChild(body);
+      unitsList.appendChild(card);
+    });
+  }
+
+  function renderActivitiesSummaryTab() {
+    const container = document.getElementById('uax-activities-summary');
+    if (!container) return;
+
+    const allActs: Array<{ secName: string; act: AulaStructureActivity }> = [];
+    for (const sec of loadedSections) {
+      const list = Array.isArray(sec.activities) ? sec.activities : Array.isArray(sec.modules) ? sec.modules : [];
+      for (const act of list) allActs.push({ secName: sec.name, act });
+    }
+
+    const radarByCmid = new Map<number, AulaRadarItem>();
+    for (const r of courseRadarItems) radarByCmid.set(r.activity_id, r);
+
+    const groups = [
+      {
+        key: 'quiz',
+        title: 'Cuestionarios',
+        iconSvg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>',
+        tone: 'purple',
+        items: allActs.filter((x) => x.act.type === 'quiz'),
+      },
+      {
+        key: 'assign',
+        title: 'Tareas',
+        iconSvg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+        tone: 'pink',
+        items: allActs.filter((x) => x.act.type === 'assign'),
+      },
+      {
+        key: 'forum',
+        title: 'Foros',
+        iconSvg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+        tone: 'indigo',
+        items: allActs.filter((x) => x.act.type === 'forum'),
+      },
+      {
+        key: 'resource',
+        title: 'Recursos',
+        iconSvg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+        tone: 'cyan',
+        items: allActs.filter((x) => !['quiz', 'assign', 'forum'].includes(x.act.type)),
+      },
+    ];
+
+    container.innerHTML = '';
+
+    groups.forEach((grp, idx) => {
+      const card = document.createElement('div');
+      card.className = `ct-cat-card${idx === 0 || idx === 1 ? ' is-open' : ''}`;
+
+      const head = document.createElement('button');
+      head.type = 'button';
+      head.className = 'ct-cat-head';
+
+      const icon = document.createElement('div');
+      icon.className = `ct-cat-icon ct-cat-icon--${grp.tone}`;
+      icon.innerHTML = grp.iconSvg;
+
+      const info = document.createElement('div');
+      info.className = 'ct-cat-info';
+      const title = document.createElement('strong');
+      title.textContent = grp.title;
+      const sub = document.createElement('span');
+      if (grp.key === 'assign') {
+        const pend = grp.items.filter((x) => {
+          const r = radarByCmid.get(x.act.id);
+          return r && (r.state === 'ready' || r.state === 'draft');
+        }).length;
+        const sent = grp.items.filter((x) => radarByCmid.get(x.act.id)?.state === 'submitted').length;
+        sub.className = pend > 0 ? 'is-alert' : '';
+        sub.textContent = `${pend} pendiente • ${sent} entregada (${grp.items.length} total)`;
+      } else {
+        sub.textContent = `${grp.items.length} ${grp.items.length === 1 ? 'elemento registrado' : 'elementos registrados'}`;
+      }
+      info.appendChild(title);
+      info.appendChild(sub);
+
+      const chev = document.createElement('span');
+      chev.className = 'ct-unit-chev';
+      chev.textContent = '⌄';
+
+      head.appendChild(icon);
+      head.appendChild(info);
+      head.appendChild(chev);
+
+      const body = document.createElement('div');
+      body.className = 'ct-cat-body';
+      body.hidden = !(idx === 0 || idx === 1);
+
+      if (grp.items.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'ct-act-empty';
+        empty.textContent = `Sin ${grp.title.toLowerCase()} en este curso.`;
+        body.appendChild(empty);
+      } else {
+        for (const { secName, act } of grp.items) {
+          const r = radarByCmid.get(act.id);
+          const link = document.createElement('a');
+          link.className = 'ct-cat-item';
+          link.href = buildActivityHref(act);
+
+          const top = document.createElement('div');
+          top.className = 'ct-cat-item__top';
+          const nameEl = document.createElement('strong');
+          nameEl.textContent = act.name;
+          const statusEl = document.createElement('span');
+          statusEl.className = `ct-cat-status ${
+            r?.state === 'submitted' ? 'is-ok' : r?.state === 'ready' ? 'is-open' : ''
+          }`;
+          statusEl.textContent = r?.state === 'submitted' ? 'Entregado' : r?.state === 'ready' ? 'Abierta' : 'Ver';
+          top.appendChild(nameEl);
+          top.appendChild(statusEl);
+
+          const secEl = document.createElement('small');
+          secEl.textContent = secName;
+
+          const foot = document.createElement('div');
+          foot.className = 'ct-cat-item__foot';
+          const dueTxt = document.createElement('span');
+          dueTxt.textContent = r?.due ? `Vencimiento: ${formatDueDate(r.due)}` : act.dates?.[0] || 'En curso';
+          const gradeTxt = document.createElement('strong');
+          gradeTxt.textContent = r?.grade ? `Nota: ${r.grade}` : '';
+          foot.appendChild(dueTxt);
+          foot.appendChild(gradeTxt);
+
+          link.appendChild(top);
+          link.appendChild(secEl);
+          link.appendChild(foot);
+          body.appendChild(link);
+        }
+      }
+
+      head.addEventListener('click', () => {
+        const open = body.hidden;
+        body.hidden = !open;
+        card.classList.toggle('is-open', open);
+      });
+
+      card.appendChild(head);
+      card.appendChild(body);
+      container.appendChild(card);
+    });
+  }
+
+  async function ensureGradesLoaded(force = false) {
+    if (gradesLoaded && !force) return;
+    const listEl = document.getElementById('uax-course-grades-list');
+    const nameEl = document.getElementById('uax-grades-student-name');
+    const initEl = document.getElementById('uax-grades-initials');
+    const avgEl = document.getElementById('uax-grades-avg-val');
+    if (!listEl) return;
+
+    try {
+      const [state, meRes, gradesRes] = await Promise.allSettled([
+        loadUaxState(),
+        authMe(false),
+        getAulaCourseGrades(courseId, force),
+      ]);
+
+      let studentFull = 'Estudiante UAC';
+      if (meRes.status === 'fulfilled') {
+        const u = meRes.value.user;
+        studentFull =
+          u.nombre_completo ||
+          [u.apellidos, u.nombres].filter(Boolean).join(', ') ||
+          u.codigo ||
+          studentFull;
+      } else if (state.status === 'fulfilled') {
+        studentFull =
+          [state.value.profile.lastName, state.value.profile.firstName].filter(Boolean).join(', ') ||
+          state.value.profile.name;
+      }
+
+      currentStudentFullName = studentFull;
+      if (nameEl) nameEl.textContent = studentFull.toUpperCase();
+      if (initEl) initEl.textContent = initialsFromName(studentFull);
+
+      if (gradesRes.status === 'fulfilled') {
+        loadedGrades = gradesRes.value.data.items || [];
+        gradesLoaded = true;
+
+        const totalRow = loadedGrades.find((it) => /total del curso|course total/i.test(it.name));
+        const numericScores = loadedGrades
+          .filter((it) => it !== totalRow && typeof it.grade_num === 'number' && Number.isFinite(it.grade_num))
+          .map((it) => it.grade_num as number);
+
+        if (avgEl) {
+          if (totalRow && totalRow.grade && totalRow.grade !== '-') {
+            avgEl.textContent = totalRow.grade;
+          } else if (numericScores.length > 0) {
+            const avg = numericScores.reduce((a, b) => a + b, 0) / numericScores.length;
+            avgEl.textContent = avg.toFixed(1);
+          } else {
+            avgEl.textContent = '—';
+          }
+        }
+
+        const displayItems = loadedGrades.filter((it) => it !== totalRow);
+        listEl.innerHTML = '';
+
+        if (displayItems.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'ct-skeleton';
+          empty.textContent = 'No hay ítems de calificación publicados en Moodle aún.';
+          listEl.appendChild(empty);
+          return;
+        }
+
+        for (const item of displayItems) {
+          const isGraded = Boolean(item.grade && item.grade !== '-' && item.grade !== '—');
+          const modUpper = (item.module || item.type || 'ÍTEM').toUpperCase();
+          const badgeLabel = !isGraded
+            ? 'PENDIENTE'
+            : modUpper.includes('QUIZ')
+              ? 'CUESTIONARIO'
+              : modUpper.includes('ASSIGN')
+                ? 'TAREA'
+                : modUpper;
+
+          const card = document.createElement('div');
+          card.className = `ct-grade-item${!isGraded ? ' is-pending' : ''}`;
+
+          const top = document.createElement('div');
+          top.className = 'ct-grade-item__top';
+
+          const left = document.createElement('div');
+          left.className = 'ct-grade-item__left';
+
+          const pill = document.createElement('span');
+          pill.className = `ct-grade-pill ${
+            !isGraded ? 'is-red' : badgeLabel === 'CUESTIONARIO' ? 'is-purple' : 'is-blue'
+          }`;
+          pill.textContent = badgeLabel;
+
+          const titleH3 = document.createElement('h3');
+          titleH3.textContent = item.name;
+
+          left.appendChild(pill);
+          left.appendChild(titleH3);
+
+          const scoreBox = document.createElement('div');
+          scoreBox.className = 'ct-grade-score';
+          const scoreVal = document.createElement('strong');
+          scoreVal.className = isGraded ? 'is-ok' : 'is-empty';
+          scoreVal.textContent = isGraded ? String(item.grade) : '—';
+          const scoreMax = document.createElement('small');
+          scoreMax.textContent = `/ ${item.grademax ?? 20}`;
+          scoreBox.appendChild(scoreVal);
+          scoreBox.appendChild(scoreMax);
+
+          top.appendChild(left);
+          top.appendChild(scoreBox);
+
+          const foot = document.createElement('div');
+          foot.className = 'ct-grade-item__foot';
+          const footLeft = document.createElement('span');
+          footLeft.textContent = `Rango ${item.range || '0–20'}`;
+          const footRight = document.createElement('span');
+          footRight.className = 'ct-grade-pct';
+          footRight.textContent = item.percentage && item.percentage !== '-' ? item.percentage : 'Sin ponderar';
+          foot.appendChild(footLeft);
+          foot.appendChild(footRight);
+
+          card.appendChild(top);
+          card.appendChild(foot);
+
+          if (item.feedback) {
+            const fb = document.createElement('p');
+            fb.className = 'ct-grade-feedback';
+            fb.textContent = `Retroalimentación: ${item.feedback}`;
+            card.appendChild(fb);
+          }
+
+          listEl.appendChild(card);
+        }
+      }
+    } catch (err) {
+      listEl.innerHTML = '';
+      const errBox = document.createElement('div');
+      errBox.className = 'ct-skeleton';
+      errBox.textContent = err instanceof Error ? err.message : 'Error cargando calificaciones.';
+      listEl.appendChild(errBox);
+    }
+  }
+
+  function renderParticipantsFiltered() {
+    const listEl = document.getElementById('uax-participants-list');
+    const searchInput = document.getElementById('uax-part-search') as HTMLInputElement | null;
+    if (!listEl) return;
+
+    const q = (searchInput?.value || '').trim().toLowerCase();
+    const isTeacher = (p: AulaParticipant) =>
+      (p.roles || []).some((r) => /teacher|profesor|docente|manager/i.test(r));
+
+    const filtered = allParticipants.filter((p) => {
+      if (participantRoleFilter === 'teacher' && !isTeacher(p)) return false;
+      if (participantRoleFilter === 'student' && isTeacher(p)) return false;
+      if (q && !`${p.name} ${p.email || ''}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    listEl.innerHTML = '';
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'ct-skeleton';
+      empty.textContent = 'No hay participantes que coincidan con tu búsqueda.';
+      listEl.appendChild(empty);
+      return;
+    }
+
+    const avatarColors = ['#059669', '#2563eb', '#475569', '#7c3aed', '#0284c7', '#c2410c', '#db2777'];
+    const myNorm = currentStudentFullName.toLowerCase().trim();
+
+    filtered.forEach((p, idx) => {
+      const teacher = isTeacher(p);
+      const isMe =
+        Boolean(myNorm) &&
+        (p.name.toLowerCase().includes(myNorm.split(' ')[0]) &&
+          (myNorm.split(' ').length < 2 || p.name.toLowerCase().includes(myNorm.split(' ')[1].replace(',', ''))));
+
+      const card = document.createElement('div');
+      card.className = `ct-part-card${teacher ? ' is-teacher' : ''}`;
+
+      const avatar = document.createElement('div');
+      avatar.className = 'ct-part-avatar';
+      avatar.style.backgroundColor = teacher ? '#047857' : avatarColors[(idx + 1) % avatarColors.length];
+      avatar.textContent = initialsFromName(p.name);
+
+      const mid = document.createElement('div');
+      mid.className = 'ct-part-mid';
+
+      const nameEl = document.createElement('strong');
+      nameEl.textContent = p.name.toUpperCase();
+      if (isMe) {
+        const you = document.createElement('span');
+        you.className = 'ct-part-you';
+        you.textContent = ' (Tú)';
+        nameEl.appendChild(you);
+      }
+
+      const roleBadge = document.createElement('span');
+      roleBadge.className = `ct-part-role${teacher ? ' is-teacher' : ''}`;
+      roleBadge.textContent = teacher ? 'Profesor' : 'Estudiante';
+
+      mid.appendChild(nameEl);
+      mid.appendChild(roleBadge);
+
+      const msgBtn = document.createElement('button');
+      msgBtn.type = 'button';
+      msgBtn.className = 'ct-part-mail';
+      msgBtn.textContent = '✉';
+      msgBtn.title = p.email || p.name;
+      msgBtn.addEventListener('click', async () => {
+        const textToCopy = p.email || p.name;
+        try {
+          await navigator.clipboard.writeText(textToCopy);
+        } catch {
+          // Ignorar
+        }
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', {
+            detail: p.email ? `Correo copiado: ${p.email}` : `${p.name} · ${p.last_access || 'Activo'}`,
+          })
+        );
+      });
+
+      card.appendChild(avatar);
+      card.appendChild(mid);
+      card.appendChild(msgBtn);
+      listEl.appendChild(card);
+    });
+  }
+
+  async function ensureParticipantsLoaded(force = false) {
+    if (participantsLoaded && !force) return;
+    const listEl = document.getElementById('uax-participants-list');
+    if (!listEl) return;
+
+    try {
+      const [{ data }, state] = await Promise.all([
+        getAulaCourseParticipants(courseId, 0, force),
+        loadUaxState(),
+      ]);
+      if (!currentStudentFullName) {
+        currentStudentFullName = [state.profile.lastName, state.profile.firstName]
+          .filter(Boolean)
+          .join(' ');
+      }
+
+      const teachers = Array.isArray(data.teachers) ? data.teachers : [];
+      const students = Array.isArray(data.students) ? data.students : [];
+      const rawAll = Array.isArray(data.participants) ? data.participants : [...teachers, ...students];
+
+      const seen = new Set<string>();
+      allParticipants = [];
+      for (const p of [...teachers, ...rawAll]) {
+        const k = `${p.id ?? p.name}`.toLowerCase();
+        if (!seen.has(k)) {
+          seen.add(k);
+          allParticipants.push(p);
+        }
+      }
+
+      const tCount = teachers.length || allParticipants.filter((p) => (p.roles || []).some((r) => /teacher|profesor/i.test(r))).length;
+      const sCount = Math.max(0, allParticipants.length - tCount);
+      const cAll = document.getElementById('uax-chip-all');
+      const cT = document.getElementById('uax-chip-teacher');
+      const cS = document.getElementById('uax-chip-student');
+      if (cAll) cAll.textContent = `Todos (${allParticipants.length})`;
+      if (cT) cT.textContent = `Profesor (${tCount})`;
+      if (cS) cS.textContent = `Estudiantes (${sCount})`;
+
+      participantsLoaded = true;
+      renderParticipantsFiltered();
+    } catch (err) {
+      listEl.innerHTML = '';
+      const errBox = document.createElement('div');
+      errBox.className = 'ct-skeleton';
+      errBox.textContent = err instanceof Error ? err.message : 'No se pudieron cargar participantes.';
+      listEl.appendChild(errBox);
+    }
+  }
+
+  async function ensureCompetenciesLoaded(force = false) {
+    if (competenciesLoaded && !force) return;
+    const box = document.getElementById('uax-competencies-box');
+    if (!box) return;
+
+    try {
+      const { data } = await getAulaCourseCompetencies(courseId, force);
+      competenciesLoaded = true;
+      box.innerHTML = '';
+
+      if (data.tables?.length) {
+        for (const tbl of data.tables) {
+          for (const row of tbl.rows || []) {
+            const item = document.createElement('div');
+            item.className = 'ct-comp-item';
+            item.textContent = row.filter(Boolean).join(' — ');
+            box.appendChild(item);
+          }
+        }
+      }
+      if (!box.children.length) {
+        const p = document.createElement('div');
+        p.className = 'ct-comp-item';
+        p.textContent = data.text || 'Este curso no tiene competencias específicas configuradas en Moodle.';
+        box.appendChild(p);
+      }
+    } catch (err) {
+      box.innerHTML = '';
+      const errBox = document.createElement('div');
+      errBox.className = 'ct-skeleton';
+      errBox.textContent = err instanceof Error ? err.message : 'Error consultando competencias.';
+      box.appendChild(errBox);
+    }
+  }
+
+  async function loadCourseAll(forceRefresh = false) {
+    if (!courseId) {
+      if (titleEl) titleEl.textContent = 'Curso no especificado';
+      return;
+    }
+
+    if (!cachedCourseMeta) {
+      cachedCourseMeta = await getCachedCourseMetaById(courseId).catch(() => null);
+      if (cachedCourseMeta?.name) courseDisplayName = cachedCourseMeta.name;
+    }
+
+    applyHeroMeta(courseDisplayName, cachedCourseMeta?.shortname, cachedCourseMeta?.teacher, cachedCourseMeta?.progress);
+
+    if (!(await isAuthenticated())) {
+      const unitsList = document.getElementById('uax-units-list');
+      if (unitsList) {
+        unitsList.innerHTML = '<div class="ct-skeleton">Inicia sesión con tu cuenta UAX para ver el curso completo en vivo.</div>';
+      }
+      return;
+    }
+
+    const setLoading = (show: boolean, text?: string) =>
+      window.dispatchEvent(new CustomEvent('uax:loading', { detail: { show, text } }));
+    const hasStruct = await hasCachedKey(`aula:course:${courseId}:structure`);
+    if (forceRefresh || !hasStruct) {
+      setLoading(true, forceRefresh ? 'Recargando contenido del curso...' : 'Cargando temas del curso...');
+    }
+
+    const refreshBtn = document.getElementById('uax-course-refresh') as HTMLButtonElement | null;
+    if (refreshBtn) refreshBtn.classList.add('is-spinning');
+
+    try {
+      const applyRadarForCourse = (radarData: { items?: AulaRadarItem[] }) => {
+        courseRadarItems = (radarData.items || []).filter(
+          (item) => Number(item.course_id) === courseId
+        );
+        if (loadedSections.length > 0) {
+          renderSectionsTab();
+          renderActivitiesSummaryTab();
+          renderCourseUrgentBanner();
+        }
+      };
+
+      const radarPromise = getAulaRadar({
+        refresh: true,
+        courseId,
+        onRevalidate: (fresh) => applyRadarForCourse(fresh),
+      })
+        .then((res) => applyRadarForCourse(res.data))
+        .catch(() => {});
+
+      try {
+        const structRes = await getAulaCourseStructure(courseId, forceRefresh);
+        const st = structRes.data;
+        loadedSections = st.sections || [];
+        applyHeroMeta(
+          st.name || st.course || courseDisplayName,
+          st.raw_name || cachedCourseMeta?.shortname,
+          st.teacher || cachedCourseMeta?.teacher,
+          cachedCourseMeta?.progress
+        );
+        renderSectionsTab();
+        renderActivitiesSummaryTab();
+        renderCourseUrgentBanner();
+      } catch {
+        const unitsList = document.getElementById('uax-units-list');
+        if (unitsList) {
+          unitsList.innerHTML =
+            '<div class="ct-skeleton">No se pudo cargar la estructura del curso desde Moodle.</div>';
+        }
+      } finally {
+        setLoading(false);
+        if (refreshBtn) refreshBtn.classList.remove('is-spinning');
+      }
+
+      if (forceRefresh) {
+        gradesLoaded = false;
+        participantsLoaded = false;
+        competenciesLoaded = false;
+        const activeTab = document.querySelector<HTMLButtonElement>('.course-tab.is-active')?.dataset.tab;
+        if (activeTab === 'calificaciones') await ensureGradesLoaded(true);
+        if (activeTab === 'participantes') await ensureParticipantsLoaded(true);
+        if (activeTab === 'competencias') await ensureCompetenciesLoaded(true);
+      }
+
+      await radarPromise;
+    } finally {
+      setLoading(false);
+      if (refreshBtn) refreshBtn.classList.remove('is-spinning');
+    }
+  }
+
+  // Navegación de pestañas
+  document.querySelectorAll<HTMLButtonElement>('.course-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.tab || 'curso';
+      document.querySelectorAll('.course-tab').forEach((b) => b.classList.remove('is-active'));
+      btn.classList.add('is-active');
+
+      document.querySelectorAll<HTMLElement>('.course-tabpanel').forEach((p) => {
+        p.hidden = p.id !== `uax-tab-${target}`;
+      });
+
+      if (target === 'calificaciones') void ensureGradesLoaded();
+      if (target === 'participantes') void ensureParticipantsLoaded();
+      if (target === 'competencias') void ensureCompetenciesLoaded();
+    });
+  });
+
+  document.getElementById('uax-expand-all')?.addEventListener('click', (e) => {
+    allExpanded = !allExpanded;
+    (e.currentTarget as HTMLButtonElement).textContent = allExpanded ? 'Contraer todo' : 'Expandir todo';
+    renderSectionsTab();
+  });
+
+  document.getElementById('uax-course-continue')?.addEventListener('click', () => {
+    document.querySelector<HTMLButtonElement>('.course-tab[data-tab="curso"]')?.click();
+    const targetCard =
+      document.querySelector('.ct-unit-card.is-open') || document.querySelector('.ct-unit-card');
+    if (targetCard) {
+      targetCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+
+  document.getElementById('uax-course-quick-upload')?.addEventListener('click', () => {
+    const pending = courseRadarItems.find(
+      (i) => i.state === 'ready' || i.state === 'draft'
+    );
+    if (!pending) {
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', { detail: 'No tienes entregas pendientes en este curso ✓' })
+      );
+      return;
+    }
+    const q = new URLSearchParams({
+      courseId: String(courseId),
+      cmid: String(pending.activity_id),
+      type: 'assign',
+      mode: 'upload',
+      title: pending.title,
+      courseName: courseDisplayName,
+    });
+    window.location.href = routePath(`/actividad?${q.toString()}`);
+  });
+
+  document.getElementById('uax-course-refresh')?.addEventListener('click', () => loadCourseAll(true));
+
+  document.getElementById('uax-course-voice')?.addEventListener('click', async () => {
+    window.dispatchEvent(new CustomEvent('uax:toast', { detail: `Reproduciendo resumen de ${courseDisplayName}...` }));
+    await playNextClassFromPack(courseDisplayName, `Estás viendo el curso ${courseDisplayName}.`);
+  });
+
+  document.getElementById('uax-part-search')?.addEventListener('input', renderParticipantsFiltered);
+  document.querySelectorAll<HTMLButtonElement>('.ct-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.ct-chip').forEach((c) => c.classList.remove('is-active'));
+      chip.classList.add('is-active');
+      participantRoleFilter = (chip.dataset.role || 'all') as 'all' | 'teacher' | 'student';
+      renderParticipantsFiltered();
+    });
+  });
+
+  loadCourseAll(false);
+</script>
+
+<style>
+  .course-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-bottom: 12px;
+  }
+
+  .course-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 0;
+    background: rgba(9, 14, 28, 0.92);
+    backdrop-filter: blur(12px);
+  }
+
+  .course-topbar__left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .course-topbar__back {
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    background: #131b31;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #e2e8f0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .course-topbar__titles {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .course-topbar__eyebrow {
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #3ae39c;
+  }
+
+  .course-topbar__name {
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .course-topbar__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .ct-icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    background: #131b31;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    color: #cbd5e1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ct-icon-btn--live {
+    background: var(--color-danger);
+    border-color: transparent;
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(245, 20, 20, 0.35);
+  }
+
+  .ct-icon-btn.is-spinning svg {
+    animation: spin 0.9s linear infinite;
+  }
+
+  .course-hero {
+    position: relative;
+    border-radius: 22px;
+    padding: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+  }
+
+  .course-hero--emerald { background: linear-gradient(140deg, #064e3b 0%, #052e27 100%); }
+  .course-hero--blue { background: linear-gradient(140deg, #134a84 0%, #0b264d 100%); }
+  .course-hero--purple { background: linear-gradient(140deg, #3c387a 0%, #201e4a 100%); }
+  .course-hero--charcoal { background: linear-gradient(140deg, #323c49 0%, #181f29 100%); }
+
+  .course-hero__pattern {
+    position: absolute;
+    inset: 0;
+    opacity: 0.14;
+    background-image:
+      linear-gradient(135deg, rgba(255, 255, 255, 0.22) 25%, transparent 25%),
+      linear-gradient(225deg, rgba(255, 255, 255, 0.22) 25%, transparent 25%);
+    background-size: 28px 28px;
+    pointer-events: none;
+  }
+
+  .course-hero__content {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .course-hero__pills {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .ch-pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+  }
+
+  .ch-pill--live {
+    background: rgba(58, 227, 156, 0.18);
+    border: 1px solid rgba(58, 227, 156, 0.35);
+    color: #6ee7b7;
+  }
+
+  .ch-pill--sec {
+    background: rgba(9, 14, 28, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #e2e8f0;
+  }
+
+  .course-hero__school {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: #6ee7b7;
+  }
+
+  .course-hero__title {
+    font-size: 1.28rem;
+    font-weight: 800;
+    line-height: 1.22;
+    color: #ffffff;
+  }
+
+  .course-hero__teacher-card {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: rgba(8, 13, 24, 0.48);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .ch-teacher-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    background: rgba(16, 185, 129, 0.22);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    color: #6ee7b7;
+    font-size: 0.8rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .ch-teacher-info {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ch-teacher-info span {
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: #94a3b8;
+  }
+
+  .ch-teacher-info strong {
+    font-size: 0.8rem;
+    color: #f8fafc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ch-progress-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.74rem;
+    color: #cbd5e1;
+    margin-bottom: 6px;
+  }
+
+  .ch-progress-pill {
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.22);
+    color: #6ee7b7;
+    font-size: 0.68rem;
+    font-weight: 700;
+  }
+
+  .ch-progress-bar {
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+  }
+
+  .ch-progress-bar__fill {
+    height: 100%;
+    border-radius: 999px;
+    background: #3ae39c;
+    transition: width 0.3s ease;
+  }
+
+  .course-hero__cta-row {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 10px;
+    margin-top: 2px;
+  }
+
+  .ch-btn {
+    height: 40px;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .ch-btn--primary {
+    background: #2563eb;
+    color: #ffffff;
+  }
+
+  .ch-btn--ghost {
+    background: rgba(9, 14, 28, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #e2e8f0;
+  }
+
+  .course-urgent {
+    padding: 13px;
+    border-radius: 18px;
+    background: #12182c;
+    border: 1px solid rgba(244, 63, 94, 0.28);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .course-urgent[hidden] {
+    display: none;
+  }
+
+  .cu-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .cu-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .cu-badge {
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgba(244, 63, 94, 0.18);
+    color: #fda4af;
+    font-size: 0.65rem;
+    font-weight: 800;
+  }
+
+  .cu-due {
+    font-size: 0.72rem;
+    color: #94a3b8;
+  }
+
+  .cu-format {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #f43f5e;
+  }
+
+  .cu-body {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .cu-text {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .cu-text h2 {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #ffffff;
+    margin-bottom: 2px;
+  }
+
+  .cu-text p {
+    font-size: 0.72rem;
+    color: #94a3b8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cu-btn {
+    padding: 8px 13px;
+    border-radius: 10px;
+    background: #0a1020;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    font-size: 0.76rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .course-tabs {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 0;
+  }
+
+  .course-tab {
+    padding: 9px 15px;
+    border-radius: 12px;
+    background: #12182c;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #94a3b8;
+    font-size: 0.8rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .course-tab.is-active {
+    background: #2563eb;
+    border-color: transparent;
+    color: #ffffff;
+    box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35);
+  }
+
+  .course-tabpanel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .course-tabpanel[hidden] {
+    display: none;
+  }
+
+  .ct-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 4px;
+  }
+
+  .ct-section-head h2 {
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #94a3b8;
+  }
+
+  .ct-section-head span,
+  .ct-link-btn {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #60a5fa;
+  }
+
+  .ct-gen-list,
+  .ct-units-list,
+  .ct-grades-list,
+  .ct-participants-list,
+  .ct-comp-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  :global(.ct-skeleton) {
+    padding: 16px;
+    border-radius: 16px;
+    background: #12182c;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    color: #94a3b8;
+    font-size: 0.8rem;
+    text-align: center;
+  }
+
+  :global(.ct-gen-card) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px;
+    border-radius: 16px;
+    background: #11172a;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  :global(.ct-gen-icon) {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: rgba(6, 182, 212, 0.14);
+    border: 1px solid rgba(6, 182, 212, 0.3);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 1rem;
+  }
+
+  :global(.ct-gen-icon--forum) {
+    background: rgba(99, 102, 241, 0.16);
+    border-color: rgba(99, 102, 241, 0.32);
+  }
+
+  :global(.ct-gen-mid) {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  :global(.ct-gen-mid strong) {
+    font-size: 0.84rem;
+    color: #ffffff;
+  }
+
+  :global(.ct-gen-mid span) {
+    font-size: 0.72rem;
+    color: #94a3b8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :global(.ct-gen-ver) {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #60a5fa;
+    flex-shrink: 0;
+  }
+
+  :global(.ct-unit-card) {
+    border-radius: 18px;
+    background: #11172a;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+  }
+
+  :global(.ct-unit-head) {
+    width: 100%;
+    padding: 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+    background: rgba(37, 99, 235, 0.08);
+  }
+
+  :global(.ct-unit-card--purple .ct-unit-head) {
+    background: rgba(139, 92, 246, 0.1);
+  }
+
+  :global(.ct-unit-card--emerald .ct-unit-head) {
+    background: rgba(16, 185, 129, 0.08);
+  }
+
+  :global(.ct-unit-num) {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    font-size: 0.9rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  :global(.ct-unit-head-text) {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  :global(.ct-unit-tag) {
+    font-size: 0.65rem;
+    font-weight: 800;
+    color: #60a5fa;
+    letter-spacing: 0.04em;
+  }
+
+  :global(.ct-unit-card--purple .ct-unit-tag) {
+    color: #c084fc;
+  }
+
+  :global(.ct-unit-card--emerald .ct-unit-tag) {
+    color: #3ae39c;
+  }
+
+  :global(.ct-unit-head-text h3) {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.25;
+  }
+
+  :global(.ct-unit-chev) {
+    font-size: 1.1rem;
+    color: #94a3b8;
+    transition: transform 0.2s ease;
+    flex-shrink: 0;
+  }
+
+  :global(.ct-unit-card.is-open .ct-unit-chev),
+  :global(.ct-cat-card.is-open .ct-unit-chev) {
+    transform: rotate(180deg);
+  }
+
+  :global(.ct-unit-body),
+  :global(.ct-cat-body) {
+    padding: 10px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  :global(.ct-unit-body[hidden]),
+  :global(.ct-cat-body[hidden]) {
+    display: none;
+  }
+
+  :global(.ct-act-empty) {
+    font-size: 0.76rem;
+    color: #64748b;
+    padding: 6px;
+  }
+
+  :global(.ct-act-row) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 12px;
+    border-radius: 13px;
+    background: #0a1020;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  :global(.ct-act-row.is-urgent) {
+    border-color: rgba(244, 63, 94, 0.35);
+  }
+
+  :global(.ct-act-left) {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  :global(.ct-act-left strong) {
+    font-size: 0.82rem;
+    color: #f8fafc;
+    line-height: 1.25;
+  }
+
+  :global(.ct-act-left span) {
+    font-size: 0.7rem;
+    color: #94a3b8;
+  }
+
+  :global(.ct-mod-pill) {
+    padding: 3px 9px;
+    border-radius: 8px;
+    font-size: 0.66rem;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+
+  :global(.ct-mod-pill.is-cyan) { background: rgba(6, 182, 212, 0.16); color: #67e8f9; }
+  :global(.ct-mod-pill.is-pink) { background: rgba(236, 72, 153, 0.16); color: #f9a8d4; }
+  :global(.ct-mod-pill.is-purple) { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; }
+  :global(.ct-mod-pill.is-indigo) { background: rgba(99, 102, 241, 0.18); color: #a5b4fc; }
+  :global(.ct-mod-pill.is-green) { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+  :global(.ct-mod-pill.is-red) { background: rgba(244, 63, 94, 0.2); color: #fda4af; }
+  :global(.ct-mod-pill.is-amber) { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+  :global(.ct-mod-pill.is-slate) { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+
+  :global(.ct-cat-card) {
+    border-radius: 18px;
+    background: #11172a;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+  }
+
+  :global(.ct-cat-head) {
+    width: 100%;
+    padding: 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+  }
+
+  :global(.ct-cat-icon) {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+  }
+
+  :global(.ct-cat-icon--purple) { background: rgba(168, 85, 247, 0.16); color: #e879f9; }
+  :global(.ct-cat-icon--pink) { background: rgba(244, 63, 94, 0.16); color: #fda4af; }
+  :global(.ct-cat-icon--indigo) { background: rgba(99, 102, 241, 0.16); color: #a5b4fc; }
+  :global(.ct-cat-icon--cyan) { background: rgba(20, 184, 166, 0.16); color: #5eead4; }
+
+  :global(.ct-cat-info) {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  :global(.ct-cat-info strong) {
+    font-size: 0.9rem;
+    color: #ffffff;
+  }
+
+  :global(.ct-cat-info span) {
+    font-size: 0.72rem;
+    color: #94a3b8;
+  }
+
+  :global(.ct-cat-info span.is-alert) {
+    color: #fda4af;
+  }
+
+  :global(.ct-cat-item) {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 12px;
+    border-radius: 14px;
+    background: #0a1020;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  :global(.ct-cat-item__top) {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  :global(.ct-cat-item__top strong) {
+    font-size: 0.82rem;
+    color: #60a5fa;
+  }
+
+  :global(.ct-cat-status) {
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgba(148, 163, 184, 0.16);
+    color: #cbd5e1;
+    font-size: 0.65rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  :global(.ct-cat-status.is-ok) { background: rgba(16, 185, 129, 0.16); color: #3ae39c; }
+  :global(.ct-cat-status.is-open) { background: rgba(244, 63, 94, 0.18); color: #fda4af; }
+
+  :global(.ct-cat-item small) {
+    font-size: 0.72rem;
+    color: #94a3b8;
+  }
+
+  :global(.ct-cat-item__foot) {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    color: #cbd5e1;
+    margin-top: 2px;
+  }
+
+  :global(.ct-cat-item__foot strong) {
+    color: #3ae39c;
+  }
+
+  .ct-user-grade-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    border-radius: 18px;
+    background: #11172a;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .ct-user-circle {
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    border: 2px solid #2563eb;
+    background: #0a1020;
+    color: #93c5fd;
+    font-size: 0.86rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .ct-user-grade-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ct-user-grade-info span {
+    font-size: 0.62rem;
+    font-weight: 800;
+    color: #60a5fa;
+    letter-spacing: 0.04em;
+  }
+
+  .ct-user-grade-info strong {
+    font-size: 0.84rem;
+    color: #ffffff;
+  }
+
+  .ct-user-avg-box {
+    padding: 7px 12px;
+    border-radius: 12px;
+    background: #0a1020;
+    border: 1px solid rgba(58, 227, 156, 0.35);
+    text-align: center;
+  }
+
+  .ct-user-avg-box span {
+    display: block;
+    font-size: 0.58rem;
+    font-weight: 700;
+    color: #94a3b8;
+  }
+
+  .ct-user-avg-box strong {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #3ae39c;
+  }
+
+  :global(.ct-grade-item) {
+    padding: 14px;
+    border-radius: 16px;
+    background: #11172a;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  :global(.ct-grade-item.is-pending) {
+    border-color: rgba(244, 63, 94, 0.25);
+  }
+
+  :global(.ct-grade-item__top) {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  :global(.ct-grade-item__left) {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  :global(.ct-grade-pill) {
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-size: 0.62rem;
+    font-weight: 800;
+  }
+
+  :global(.ct-grade-pill.is-blue) { background: rgba(37, 99, 235, 0.2); color: #93c5fd; }
+  :global(.ct-grade-pill.is-purple) { background: rgba(217, 70, 239, 0.18); color: #f0abfc; }
+  :global(.ct-grade-pill.is-red) { background: rgba(244, 63, 94, 0.2); color: #fda4af; }
+
+  :global(.ct-grade-item__left h3) {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.25;
+  }
+
+  :global(.ct-grade-score) {
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  :global(.ct-grade-score strong) {
+    display: block;
+    font-size: 1.2rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  :global(.ct-grade-score strong.is-ok) { color: #3ae39c; }
+  :global(.ct-grade-score strong.is-empty) { color: #94a3b8; }
+
+  :global(.ct-grade-score small) {
+    font-size: 0.68rem;
+    color: #64748b;
+  }
+
+  :global(.ct-grade-item__foot) {
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    color: #94a3b8;
+  }
+
+  :global(.ct-grade-pct) {
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #0a1020;
+    color: #e2e8f0;
+    font-weight: 700;
+  }
+
+  :global(.ct-grade-feedback) {
+    font-size: 0.72rem;
+    color: #a7f3d0;
+  }
+
+  .ct-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 42px;
+    padding: 0 13px;
+    border-radius: 13px;
+    background: #11172a;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #64748b;
+  }
+
+  .ct-search input {
+    width: 100%;
+    border: none;
+    background: transparent;
+    outline: none;
+    color: #f8fafc;
+    font-size: 0.82rem;
+  }
+
+  .ct-part-chips {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+  }
+
+  .ct-chip {
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: #11172a;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #94a3b8;
+    font-size: 0.74rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .ct-chip.is-active {
+    background: #2563eb;
+    border-color: transparent;
+    color: #ffffff;
+  }
+
+  :global(.ct-part-card) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 16px;
+    background: #11172a;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  :global(.ct-part-card.is-teacher) {
+    border-color: rgba(16, 185, 129, 0.45);
+  }
+
+  :global(.ct-part-avatar) {
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  :global(.ct-part-mid) {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  :global(.ct-part-mid strong) {
+    font-size: 0.8rem;
+    color: #ffffff;
+  }
+
+  :global(.ct-part-you) {
+    color: #60a5fa;
+  }
+
+  :global(.ct-part-role) {
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #0a1020;
+    color: #cbd5e1;
+    font-size: 0.65rem;
+    font-weight: 700;
+  }
+
+  :global(.ct-part-role.is-teacher) {
+    background: rgba(16, 185, 129, 0.16);
+    color: #3ae39c;
+  }
+
+  :global(.ct-part-mail) {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #0a1020;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #94a3b8;
+    font-size: 0.9rem;
+    flex-shrink: 0;
+  }
+
+  :global(.ct-comp-item) {
+    padding: 13px;
+    border-radius: 14px;
+    background: #11172a;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+    font-size: 0.8rem;
+    line-height: 1.45;
+  }
+</style>

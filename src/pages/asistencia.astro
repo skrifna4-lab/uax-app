@@ -1,0 +1,461 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AppHeader from '../components/AppHeader.astro';
+import ModuleBanner from '../components/ModuleBanner.astro';
+---
+
+<BaseLayout title="Asistencia" theme="dark" showBottomNav={true}>
+  <AppHeader />
+  <ModuleBanner title="Control de Asistencia" subtitle="Porcentajes y riesgo académico desde Erp UAC" badge="ERP UAC" />
+
+  <div class="att-toolbar" id="uax-att-toolbar">
+    <div class="att-toolbar__left">
+      <span id="uax-att-meta">Consultando ERP en vivo...</span>
+      <select id="uax-att-semester" class="att-sem-select" aria-label="Seleccionar semestre" hidden></select>
+    </div>
+    <button type="button" id="uax-att-refresh">↻ Actualizar</button>
+  </div>
+
+  <div id="uax-att-list" class="att-list">
+    <article class="att-card att-card--skeleton" aria-hidden="true">
+      <div class="sk-line sk-w60"></div>
+      <div class="sk-bar"></div>
+      <div class="sk-line sk-w85"></div>
+    </article>
+    <article class="att-card att-card--skeleton" aria-hidden="true">
+      <div class="sk-line sk-w50"></div>
+      <div class="sk-bar"></div>
+      <div class="sk-line sk-w80"></div>
+    </article>
+  </div>
+</BaseLayout>
+
+<script>
+  import { getErpAttendance, isAuthenticated, type ErpAttendanceCourse } from '../lib/api';
+
+  const listEl = document.getElementById('uax-att-list');
+  const metaEl = document.getElementById('uax-att-meta');
+  const semSelect = document.getElementById('uax-att-semester') as HTMLSelectElement | null;
+  const refreshBtn = document.getElementById('uax-att-refresh') as HTMLButtonElement | null;
+
+  let currentSemester = '';
+
+  function parseNum(val: string | number | null | undefined): number {
+    if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+    if (!val) return 0;
+    const m = String(val).replace(',', '.').match(/-?\d+(?:\.\d+)?/);
+    if (!m) return 0;
+    const n = Number.parseFloat(m[0]);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function renderAttendance(courses: ErpAttendanceCourse[]) {
+    if (!listEl) return;
+    listEl.innerHTML = '';
+
+    if (courses.length === 0) {
+      const empty = document.createElement('article');
+      empty.className = 'att-card';
+      empty.textContent = 'No se encontraron registros de asistencia todavía para este semestre.';
+      listEl.appendChild(empty);
+      return;
+    }
+
+    for (const c of courses) {
+      const classesTotal = c.classes_count ?? Math.max(0, Math.round(parseNum(c.classes)));
+      const presentPct = Math.max(0, Math.min(100, c.present_pct ?? parseNum(c.present)));
+      const justifiedPct = Math.max(0, Math.min(100, c.justified_pct ?? parseNum(c.justified)));
+      const latePct = Math.max(0, Math.min(100, c.late_pct ?? parseNum(c.late)));
+      const absencesPct = Math.max(0, Math.min(100, c.absences_pct ?? parseNum(c.absences)));
+
+      const sumAttended = presentPct + justifiedPct + latePct;
+      const attendedPct = Math.max(
+        0,
+        Math.min(
+          100,
+          Math.round(
+            c.attended_pct ?? (sumAttended > 0 ? sumAttended : absencesPct > 0 ? 100 - absencesPct : 0)
+          )
+        )
+      );
+
+      const level: 'ok' | 'warn' | 'danger' =
+        c.risk_level ||
+        (absencesPct >= 30 || attendedPct < 70
+          ? 'danger'
+          : absencesPct >= 20 || attendedPct < 80
+            ? 'warn'
+            : 'ok');
+
+      const badgeLabel =
+        level === 'danger'
+          ? 'Riesgo por faltas'
+          : level === 'warn'
+            ? 'Cuidado'
+            : 'En regla';
+
+      const card = document.createElement('article');
+      card.className = 'att-card';
+
+      const topRow = document.createElement('div');
+      topRow.className = 'att-card__top';
+
+      const metaTag = document.createElement('span');
+      metaTag.className = 'att-card__code';
+      metaTag.textContent = [c.code || 'UAC', c.section ? `Secc. ${c.section}` : '']
+        .filter(Boolean)
+        .join(' · ');
+
+      const riskPill = document.createElement('span');
+      riskPill.className = `att-risk-pill is-${level}`;
+      riskPill.textContent = badgeLabel;
+
+      topRow.appendChild(metaTag);
+      topRow.appendChild(riskPill);
+
+      const head = document.createElement('div');
+      head.className = 'att-card__head';
+      const h2 = document.createElement('h2');
+      h2.textContent = c.name;
+      const pctSpan = document.createElement('span');
+      pctSpan.className = `is-${level}`;
+      pctSpan.textContent = `${attendedPct}%`;
+      head.appendChild(h2);
+      head.appendChild(pctSpan);
+
+      // Barra segmentada real (Asistencias verde + Justificadas azul + Tardanzas ámbar + Faltas rojo)
+      const bar = document.createElement('div');
+      bar.className = 'att-card__bar';
+      const segSum = presentPct + justifiedPct + latePct + absencesPct;
+      const scale = segSum > 0 ? 100 / Math.max(100, segSum) : 1;
+
+      const addSeg = (pct: number, cls: string) => {
+        if (pct <= 0) return;
+        const span = document.createElement('span');
+        span.className = cls;
+        span.style.width = `${(pct * scale).toFixed(2)}%`;
+        bar.appendChild(span);
+      };
+
+      if (segSum > 0) {
+        addSeg(presentPct, 'seg-present');
+        addSeg(justifiedPct, 'seg-justified');
+        addSeg(latePct, 'seg-late');
+        addSeg(absencesPct, 'seg-absences');
+      } else {
+        addSeg(attendedPct, `is-${level}`);
+      }
+
+      const breakdown = document.createElement('div');
+      breakdown.className = 'att-chips';
+      const makeChip = (label: string, valPct: number, cnt: number | undefined, cls: string) => {
+        const chip = document.createElement('span');
+        chip.className = `att-chip ${cls}`;
+        chip.textContent =
+          classesTotal > 0 && cnt !== undefined
+            ? `${label}: ${Math.round(valPct)}% (${cnt})`
+            : `${label}: ${Math.round(valPct)}%`;
+        breakdown.appendChild(chip);
+      };
+
+      makeChip('Asist.', presentPct, c.present_count, 'is-present');
+      makeChip('Faltas', absencesPct, c.absences_count, 'is-absences');
+      if (justifiedPct > 0) makeChip('Justif.', justifiedPct, c.justified_count, 'is-justified');
+      if (latePct > 0) makeChip('Tard.', latePct, c.late_count, 'is-late');
+
+      const footer = document.createElement('p');
+      footer.className = 'att-card__sub';
+      const parts = [
+        classesTotal > 0 ? `${classesTotal} sesiones registradas` : '',
+        c.teacher ? `Docente: ${c.teacher}` : '',
+      ].filter(Boolean);
+      footer.textContent = parts.join(' · ') || 'Sincronizado con ERP UAC';
+
+      card.appendChild(topRow);
+      card.appendChild(head);
+      card.appendChild(bar);
+      card.appendChild(breakdown);
+      card.appendChild(footer);
+      listEl.appendChild(card);
+    }
+  }
+
+  function syncSemesterSelect(semesters: string[] | undefined, active: string) {
+    if (!semSelect) return;
+    if (!Array.isArray(semesters) || semesters.length === 0) {
+      semSelect.hidden = true;
+      return;
+    }
+    semSelect.hidden = false;
+    semSelect.innerHTML = semesters
+      .map(
+        (s) =>
+          `<option value="${s.replace(/"/g, '&quot;')}"${s === active ? ' selected' : ''}>${s}</option>`
+      )
+      .join('');
+  }
+
+  async function loadAttendance(forceRefresh = false, semester?: string) {
+    if (!(await isAuthenticated())) {
+      if (metaEl) metaEl.textContent = 'Inicia sesión para consultar tu asistencia';
+      renderAttendance([]);
+      return;
+    }
+
+    if (refreshBtn) {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = 'Actualizando...';
+    }
+
+    try {
+      const { data } = await getErpAttendance({
+        semester: semester || currentSemester || undefined,
+        refresh: forceRefresh,
+      });
+      currentSemester = data.semester || currentSemester;
+      syncSemesterSelect(data.semesters, currentSemester);
+      if (metaEl) {
+        metaEl.textContent = `Semestre ${data.semester || 'actual'} · ${(data.courses || []).length} cursos (ERP en vivo)`;
+      }
+      renderAttendance(data.courses || []);
+    } catch (err) {
+      if (metaEl) metaEl.textContent = 'No se pudo sincronizar asistencia con ERP';
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: err instanceof Error ? err.message : 'No se pudo cargar asistencia',
+        })
+      );
+    } finally {
+      if (refreshBtn) {
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = '↻ Actualizar';
+      }
+    }
+  }
+
+  semSelect?.addEventListener('change', () => {
+    currentSemester = semSelect.value;
+    void loadAttendance(true, currentSemester);
+  });
+
+  refreshBtn?.addEventListener('click', () => loadAttendance(true));
+  loadAttendance(false);
+</script>
+
+<style>
+  .att-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 0.76rem;
+    color: #94a3b8;
+  }
+
+  .att-toolbar__left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .att-sem-select {
+    background: #141c34;
+    border: 1px solid rgba(147, 197, 253, 0.25);
+    color: #e2e8f0;
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  .att-sem-select[hidden] {
+    display: none;
+  }
+
+  .att-toolbar button {
+    padding: 6px 11px;
+    border-radius: 9px;
+    background: rgba(74, 128, 255, 0.18);
+    color: #bfdbfe;
+    font-size: 0.74rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .att-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  :global(.att-card) {
+    padding: 15px;
+    border-radius: 16px;
+    background: #12182c;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.84rem;
+    color: #cbd5e1;
+  }
+
+  :global(.att-card__top) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  :global(.att-card__code) {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #8ab4ff;
+  }
+
+  :global(.att-risk-pill) {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.64rem;
+    font-weight: 700;
+    background: rgba(58, 227, 156, 0.14);
+    color: #6ee7b7;
+  }
+
+  :global(.att-risk-pill.is-warn) {
+    background: rgba(234, 179, 8, 0.16);
+    color: #fde047;
+  }
+
+  :global(.att-risk-pill.is-danger) {
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+  }
+
+  :global(.att-card__head) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 9px;
+  }
+
+  :global(.att-card__head h2) {
+    font-size: 0.96rem;
+    color: #ffffff;
+    line-height: 1.25;
+  }
+
+  :global(.att-card__head span) {
+    font-size: 1rem;
+    font-weight: 800;
+    color: #3ae39c;
+    flex-shrink: 0;
+  }
+
+  :global(.att-card__head span.is-warn) {
+    color: #eab308;
+  }
+
+  :global(.att-card__head span.is-danger) {
+    color: #ef4444;
+  }
+
+  :global(.att-card__bar) {
+    display: flex;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+
+  :global(.att-card__bar span) {
+    display: block;
+    height: 100%;
+  }
+
+  :global(.att-card__bar span.seg-present),
+  :global(.att-card__bar span.is-ok) {
+    background: #3ae39c;
+  }
+
+  :global(.att-card__bar span.seg-justified) {
+    background: #60a5fa;
+  }
+
+  :global(.att-card__bar span.seg-late),
+  :global(.att-card__bar span.is-warn) {
+    background: #f59e0b;
+  }
+
+  :global(.att-card__bar span.seg-absences),
+  :global(.att-card__bar span.is-danger) {
+    background: #ef4444;
+  }
+
+  :global(.att-chips) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  :global(.att-chip) {
+    padding: 3px 8px;
+    border-radius: 8px;
+    font-size: 0.69rem;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.06);
+    color: #e2e8f0;
+  }
+
+  :global(.att-chip.is-present) {
+    border: 1px solid rgba(58, 227, 156, 0.3);
+    color: #86efac;
+  }
+
+  :global(.att-chip.is-absences) {
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    color: #fca5a5;
+  }
+
+  :global(.att-chip.is-justified) {
+    border: 1px solid rgba(96, 165, 250, 0.3);
+    color: #93c5fd;
+  }
+
+  :global(.att-chip.is-late) {
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    color: #fcd34d;
+  }
+
+  :global(.att-card__sub) {
+    font-size: 0.74rem;
+    color: #94a3b8;
+  }
+
+  .att-card--skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .sk-line {
+    height: 12px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .sk-bar {
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .sk-w60 { width: 60%; }
+  .sk-w50 { width: 50%; }
+  .sk-w85 { width: 85%; }
+  .sk-w80 { width: 80%; }
+</style>

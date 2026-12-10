@@ -1,0 +1,304 @@
+---
+import NeonALogo from './NeonALogo.astro';
+import { routePath } from '../lib/routes';
+
+const currentPath = Astro.url.pathname.replace(/\/index\.html$/, '').replace(/\/$/, '') || '/';
+const isActive = (path: string) => currentPath === path;
+const isCoursesActive = ['/cursos', '/curso', '/actividad'].includes(currentPath);
+const isProfileActive = ['/mi-perfil', '/configuracion', '/perfil'].includes(currentPath);
+---
+
+<!-- Menú flotante al mantener presionado el botón central IA -->
+<div id="uax-fab-menu-backdrop" class="fab-menu-backdrop" hidden>
+  <div class="fab-menu-arc" role="menu" aria-label="Herramientas rápidas UAX">
+    <a href={routePath('/configuracion')} class="fab-menu-item" role="menuitem">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+      </svg>
+      <span>Configuración</span>
+    </a>
+    <button type="button" id="uax-fab-speak-courses" class="fab-menu-item" role="menuitem">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M11 5L6 9H2v6h4l5 4V5z" />
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+      </svg>
+      <span>Mis Cursos</span>
+    </button>
+    <button type="button" id="uax-fab-sync-now" class="fab-menu-item" role="menuitem">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+        <polyline points="21 3 21 9 15 9" />
+      </svg>
+      <span>Sincronizar</span>
+    </button>
+  </div>
+</div>
+
+<nav class="bottom-nav" aria-label="Navegación principal">
+  <a
+    href={routePath('/panel')}
+    class:list={['bottom-nav__item', { 'is-active': isActive('/panel') }]}
+    aria-label="Inicio"
+    aria-current={isActive('/panel') ? 'page' : undefined}
+  >
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" />
+      <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" />
+    </svg>
+  </a>
+
+  <a
+    href={routePath('/cursos')}
+    class:list={['bottom-nav__item', { 'is-active': isCoursesActive }]}
+    aria-label="Mis Cursos"
+    aria-current={isCoursesActive ? 'page' : undefined}
+  >
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="5" y="3.5" width="14" height="17" rx="2.4" />
+      <line x1="8.5" y1="3.5" x2="8.5" y2="20.5" />
+    </svg>
+  </a>
+
+  <div class="bottom-nav__center-wrap">
+    <a
+      href={routePath('/asistente-ia')}
+      id="uax-bottom-fab"
+      class:list={['bottom-nav__fab', { 'is-active': isActive('/asistente-ia') }]}
+      aria-label="Asistente IA (mantén presionado para herramientas)"
+      aria-current={isActive('/asistente-ia') ? 'page' : undefined}
+    >
+      <NeonALogo size={38} />
+    </a>
+  </div>
+
+  <a
+    href={routePath('/horario')}
+    class:list={['bottom-nav__item', { 'is-active': isActive('/horario') }]}
+    aria-label="Horario"
+    aria-current={isActive('/horario') ? 'page' : undefined}
+  >
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2.4" />
+      <line x1="3.5" y1="10" x2="20.5" y2="10" />
+      <line x1="8" y1="3" x2="8" y2="6.5" />
+      <line x1="16" y1="3" x2="16" y2="6.5" />
+    </svg>
+  </a>
+
+  <a
+    href={routePath('/mi-perfil')}
+    class:list={['bottom-nav__item', { 'is-active': isProfileActive }]}
+    aria-label="Mi Perfil"
+    aria-current={isProfileActive ? 'page' : undefined}
+  >
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="8.5" r="3.6" />
+      <path d="M5 19.5c1.5-3.3 4-4.8 7-4.8s5.5 1.5 7 4.8" />
+    </svg>
+  </a>
+</nav>
+
+<script>
+  import { getAulaCourses, getAulaRadar, getErpSchedule, isAuthenticated } from '../lib/api';
+  import { speakMyCoursesFromPack } from '../lib/tts';
+
+  const fab = document.getElementById('uax-bottom-fab') as HTMLAnchorElement | null;
+  const backdrop = document.getElementById('uax-fab-menu-backdrop');
+  let pressTimer: number | undefined;
+  let longPressed = false;
+  let startX = 0;
+  let startY = 0;
+
+  const openFabMenu = () => {
+    if (!backdrop) return;
+    longPressed = true;
+    try {
+      navigator.vibrate?.(25);
+    } catch {}
+    backdrop.hidden = false;
+  };
+
+  const closeFabMenu = () => {
+    if (backdrop) backdrop.hidden = true;
+  };
+
+  fab?.addEventListener('pointerdown', (e) => {
+    longPressed = false;
+    startX = e.clientX;
+    startY = e.clientY;
+    window.clearTimeout(pressTimer);
+    pressTimer = window.setTimeout(openFabMenu, 420);
+  });
+
+  fab?.addEventListener('pointermove', (e) => {
+    if (Math.hypot(e.clientX - startX, e.clientY - startY) > 12) {
+      window.clearTimeout(pressTimer);
+    }
+  });
+
+  const cancelPress = () => window.clearTimeout(pressTimer);
+  fab?.addEventListener('pointerup', cancelPress);
+  fab?.addEventListener('pointercancel', cancelPress);
+  fab?.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    openFabMenu();
+  });
+
+  fab?.addEventListener('click', (e) => {
+    if (longPressed) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      longPressed = false;
+    }
+  }, true);
+
+  backdrop?.addEventListener('click', (e) => {
+    if (e.target === backdrop) closeFabMenu();
+  });
+
+  document.getElementById('uax-fab-speak-courses')?.addEventListener('click', async () => {
+    closeFabMenu();
+    window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Recitando tus cursos por voz...' }));
+    await speakMyCoursesFromPack();
+  });
+
+  document.getElementById('uax-fab-sync-now')?.addEventListener('click', async () => {
+    closeFabMenu();
+    if (!(await isAuthenticated())) {
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Inicia sesión para sincronizar' }));
+      return;
+    }
+    window.dispatchEvent(new CustomEvent('uax:loading', { detail: { show: true, text: 'Sincronizando cursos, radar y horario...' } }));
+    try {
+      await Promise.allSettled([
+        getAulaCourses(true),
+        getAulaRadar({ refresh: true }),
+        getErpSchedule({ refresh: true }),
+      ]);
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Todo sincronizado ✓ Recargando vista...' }));
+      window.location.reload();
+    } finally {
+      window.dispatchEvent(new CustomEvent('uax:loading', { detail: { show: false } }));
+    }
+  });
+</script>
+
+<style>
+  .bottom-nav {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 0;
+    width: 100%;
+    max-width: 480px;
+    z-index: 60;
+    display: grid;
+    grid-template-columns: 1fr 1fr 78px 1fr 1fr;
+    align-items: center;
+    min-height: calc(var(--bottom-nav-height) + var(--safe-bottom));
+    padding: 4px 10px calc(6px + var(--safe-bottom));
+    background: linear-gradient(180deg, rgba(16, 26, 56, 0.95) 0%, rgba(10, 15, 31, 0.98) 100%);
+    backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(98, 128, 255, 0.3);
+    border-radius: 26px 26px 0 0;
+    box-shadow: 0 -10px 30px rgba(3, 6, 16, 0.72);
+  }
+
+  .bottom-nav__item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 48px;
+    color: #8f9bb8;
+    border-radius: 14px;
+    transition: color 0.18s ease, transform 0.15s ease;
+  }
+
+  .bottom-nav__item:active {
+    transform: scale(0.9);
+  }
+
+  .bottom-nav__item.is-active {
+    color: #ffffff;
+  }
+
+  .bottom-nav__center-wrap {
+    display: flex;
+    justify-content: center;
+    position: relative;
+  }
+
+  .bottom-nav__fab {
+    width: 64px;
+    height: 64px;
+    margin-top: -34px;
+    border-radius: 9999px;
+    background: radial-gradient(circle at 50% 45%, #111b3a 0%, #070b18 85%);
+    border: 1.5px solid rgba(72, 134, 255, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 22px rgba(46, 139, 255, 0.35), 0 8px 20px rgba(0, 0, 0, 0.55);
+    transition: transform 0.2s var(--ease-smooth), box-shadow 0.2s ease;
+  }
+
+  .bottom-nav__fab:active {
+    transform: scale(0.94);
+  }
+
+  .bottom-nav__fab.is-active {
+    border-color: #60b8ff;
+    animation: pulseGlow 2.4s ease-in-out infinite;
+  }
+
+  .fab-menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(4, 8, 20, 0.62);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: calc(var(--bottom-nav-height) + var(--safe-bottom) + 46px);
+  }
+
+  .fab-menu-backdrop[hidden] {
+    display: none;
+  }
+
+  .fab-menu-arc {
+    display: flex;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 20px;
+    background: #141e3c;
+    border: 1px solid rgba(98, 128, 255, 0.4);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.58);
+    animation: sheetUp 0.2s var(--ease-smooth) forwards;
+  }
+
+  .fab-menu-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 82px;
+    padding: 10px 8px;
+    border-radius: 14px;
+    background: rgba(74, 128, 255, 0.14);
+    border: 1px solid rgba(98, 128, 255, 0.24);
+    color: #e2e8f0;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  .fab-menu-item:active {
+    transform: scale(0.95);
+  }
+</style>

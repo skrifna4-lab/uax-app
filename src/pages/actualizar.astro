@@ -1,0 +1,640 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AppHeader from '../components/AppHeader.astro';
+import ModuleBanner from '../components/ModuleBanner.astro';
+import { APP_VERSION, APP_VERSION_CODE, DEFAULT_UPDATE_SERVER } from '../lib/updater';
+---
+
+<BaseLayout title="Actualizar aplicación" theme="dark" showBottomNav={true}>
+  <AppHeader />
+  <ModuleBanner
+    title="Actualizar aplicación"
+    subtitle="Autoactualización directa desde el portal UAX"
+    badge="OTA Android"
+  />
+
+  <!-- Tarjeta de estado actual -->
+  <section class="upd-status-card" aria-live="polite">
+    <div class="upd-status-card__top">
+      <div class="upd-status-card__icon" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+          <path d="M16 16h5v5" />
+        </svg>
+      </div>
+      <div class="upd-status-card__meta">
+        <span class="upd-pill" id="uax-upd-badge">Verificando...</span>
+        <strong id="uax-upd-installed">UAX v{APP_VERSION} · Build {APP_VERSION_CODE}</strong>
+        <span class="upd-checked" id="uax-upd-checked">Última revisión: --:--</span>
+      </div>
+    </div>
+
+    <button type="button" id="uax-upd-check-btn" class="upd-btn upd-btn--primary">
+      <span class="upd-btn__spinner" id="uax-upd-spinner" hidden></span>
+      <span id="uax-upd-check-label">Buscar actualizaciones</span>
+    </button>
+  </section>
+
+  <!-- Tarjeta de versión remota / descarga -->
+  <section class="upd-release-card" id="uax-upd-release" hidden>
+    <div class="upd-release-card__head">
+      <div>
+        <span class="upd-release-card__tag" id="uax-rel-tag">NUEVA VERSIÓN</span>
+        <h2 id="uax-rel-version">UAX v1.0.0</h2>
+      </div>
+      <span class="upd-release-card__size" id="uax-rel-size">-- MB</span>
+    </div>
+
+    <p class="upd-release-card__date" id="uax-rel-date"></p>
+
+    <ul class="upd-changelog" id="uax-rel-changelog"></ul>
+
+    <div class="upd-progress-wrap" id="uax-upd-progress-wrap" hidden>
+      <div class="upd-progress-head">
+        <span id="uax-upd-progress-text">Descargando APK...</span>
+        <strong id="uax-upd-progress-pct">0%</strong>
+      </div>
+      <div class="upd-progress-bar">
+        <span id="uax-upd-progress-fill" style="width: 0%"></span>
+      </div>
+    </div>
+
+    <p class="upd-perm-note" id="uax-upd-perm-note" hidden>
+      Activa <strong>"Permitir desde esta fuente"</strong> en los ajustes de Android que acaban de abrirse y luego vuelve a tocar instalar.
+    </p>
+
+    <button type="button" id="uax-upd-install-btn" class="upd-btn upd-btn--emerald">
+      Descargar e instalar actualización
+    </button>
+  </section>
+
+  <!-- Ajustes de autoactualización -->
+  <section class="upd-settings-card">
+    <div class="upd-toggle-row">
+      <div>
+        <strong>Autoactualización al iniciar</strong>
+        <p>Comprueba nuevas versiones automáticamente al abrir el panel.</p>
+      </div>
+      <label class="upd-switch">
+        <input type="checkbox" id="uax-upd-auto-toggle" checked />
+        <span class="upd-switch__slider"></span>
+      </label>
+    </div>
+
+    <div class="upd-portal-row">
+      <span>Portal público de descargas</span>
+      <a href={DEFAULT_UPDATE_SERVER} target="_blank" rel="noopener noreferrer" id="uax-upd-portal-link">
+        {DEFAULT_UPDATE_SERVER} ↗
+      </a>
+    </div>
+
+    <details class="upd-advanced">
+      <summary>Servidor de actualizaciones</summary>
+      <div class="upd-advanced__body">
+        <input type="url" id="uax-upd-server-input" value={DEFAULT_UPDATE_SERVER} />
+        <button type="button" id="uax-upd-server-save">Guardar</button>
+      </div>
+    </details>
+  </section>
+</BaseLayout>
+
+<script>
+  import {
+    checkForUpdate,
+    getAutoCheckEnabled,
+    getUpdateServerUrl,
+    installUpdate,
+    setAutoCheckEnabled,
+    setUpdateServerUrl,
+    type UpdateCheckResult,
+  } from '../lib/updater';
+
+  const badgeEl = document.getElementById('uax-upd-badge');
+  const installedEl = document.getElementById('uax-upd-installed');
+  const checkedEl = document.getElementById('uax-upd-checked');
+  const checkBtn = document.getElementById('uax-upd-check-btn') as HTMLButtonElement | null;
+  const checkLabel = document.getElementById('uax-upd-check-label');
+  const spinnerEl = document.getElementById('uax-upd-spinner');
+
+  const releaseCard = document.getElementById('uax-upd-release');
+  const relTag = document.getElementById('uax-rel-tag');
+  const relVersion = document.getElementById('uax-rel-version');
+  const relSize = document.getElementById('uax-rel-size');
+  const relDate = document.getElementById('uax-rel-date');
+  const relChangelog = document.getElementById('uax-rel-changelog');
+  const installBtn = document.getElementById('uax-upd-install-btn') as HTMLButtonElement | null;
+
+  const progressWrap = document.getElementById('uax-upd-progress-wrap');
+  const progressText = document.getElementById('uax-upd-progress-text');
+  const progressPct = document.getElementById('uax-upd-progress-pct');
+  const progressFill = document.getElementById('uax-upd-progress-fill');
+  const permNote = document.getElementById('uax-upd-perm-note');
+
+  const autoToggle = document.getElementById('uax-upd-auto-toggle') as HTMLInputElement | null;
+  const portalLink = document.getElementById('uax-upd-portal-link') as HTMLAnchorElement | null;
+  const serverInput = document.getElementById('uax-upd-server-input') as HTMLInputElement | null;
+  const serverSaveBtn = document.getElementById('uax-upd-server-save');
+
+  let lastResult: UpdateCheckResult | null = null;
+
+  function setCheckingUI(busy: boolean) {
+    if (checkBtn) checkBtn.disabled = busy;
+    if (spinnerEl) spinnerEl.hidden = !busy;
+    if (checkLabel) checkLabel.textContent = busy ? 'Buscando actualizaciones...' : 'Buscar actualizaciones';
+    if (busy && badgeEl) {
+      badgeEl.textContent = 'Comprobando...';
+      badgeEl.className = 'upd-pill';
+    }
+  }
+
+  function renderCheckResult(res: UpdateCheckResult) {
+    lastResult = res;
+    if (installedEl) {
+      installedEl.textContent = `UAX v${res.installed.versionName} · Build ${res.installed.versionCode}`;
+    }
+    if (checkedEl) {
+      checkedEl.textContent = `Última revisión: ${res.checkedAt}`;
+    }
+
+    if (res.error || !res.remote) {
+      if (badgeEl) {
+        badgeEl.textContent = 'Sin conexión al servidor';
+        badgeEl.className = 'upd-pill upd-pill--warn';
+      }
+      if (releaseCard) releaseCard.hidden = true;
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', { detail: `Error al comprobar: ${res.error ?? 'red no disponible'}` })
+      );
+      return;
+    }
+
+    if (releaseCard) releaseCard.hidden = false;
+    if (relVersion) {
+      relVersion.textContent = `UAX v${res.remote.version} (Build ${res.remote.versionCode})`;
+    }
+    if (relSize) {
+      relSize.textContent = res.remote.sizeMB ? `${res.remote.sizeMB} MB` : 'APK';
+    }
+    if (relDate) {
+      const sha = res.remote.sha256 ? ` · SHA256 ${res.remote.sha256.slice(0, 10)}…` : '';
+      relDate.textContent = `Publicado: ${res.remote.releaseDate ?? 'Hoy'}${sha}`;
+    }
+    if (relChangelog) {
+      const rawLog = res.remote.changelog;
+      const items = Array.isArray(rawLog) && rawLog.length
+        ? rawLog
+        : typeof rawLog === 'string' && rawLog
+          ? [rawLog]
+          : ['Compilación estable lista para Android.'];
+      relChangelog.innerHTML = items.map((item) => `<li>${item.replace(/</g, '&lt;')}</li>`).join('');
+    }
+
+    if (res.hasUpdate) {
+      if (badgeEl) {
+        badgeEl.textContent = `Disponible v${res.remote.version}`;
+        badgeEl.className = 'upd-pill upd-pill--update';
+      }
+      if (relTag) {
+        relTag.textContent = 'NUEVA ACTUALIZACIÓN DISPONIBLE';
+        relTag.className = 'upd-release-card__tag is-new';
+      }
+      if (installBtn) {
+        installBtn.textContent = `Descargar e instalar v${res.remote.version}`;
+        installBtn.className = 'upd-btn upd-btn--emerald';
+      }
+    } else {
+      if (badgeEl) {
+        badgeEl.textContent = 'Tienes la última versión ✓';
+        badgeEl.className = 'upd-pill upd-pill--ok';
+      }
+      if (relTag) {
+        relTag.textContent = 'VERSIÓN ACTUAL EN EL PORTAL';
+        relTag.className = 'upd-release-card__tag';
+      }
+      if (installBtn) {
+        installBtn.textContent = 'Reinstalar / Descargar APK';
+        installBtn.className = 'upd-btn upd-btn--secondary';
+      }
+    }
+  }
+
+  async function runCheck() {
+    setCheckingUI(true);
+    const res = await checkForUpdate();
+    setCheckingUI(false);
+    renderCheckResult(res);
+  }
+
+  async function initUpdaterPage() {
+    const [autoEnabled, serverUrl] = await Promise.all([
+      getAutoCheckEnabled(),
+      getUpdateServerUrl(),
+    ]);
+
+    if (autoToggle) autoToggle.checked = autoEnabled;
+    if (serverInput) serverInput.value = serverUrl;
+    if (portalLink) {
+      portalLink.href = serverUrl;
+      portalLink.textContent = `${serverUrl} ↗`;
+    }
+
+    await runCheck();
+  }
+
+  checkBtn?.addEventListener('click', runCheck);
+
+  autoToggle?.addEventListener('change', async () => {
+    await setAutoCheckEnabled(autoToggle.checked);
+    window.dispatchEvent(
+      new CustomEvent('uax:toast', {
+        detail: autoToggle.checked
+          ? 'Autoactualización activada ✓'
+          : 'Autoactualización desactivada',
+      })
+    );
+  });
+
+  serverSaveBtn?.addEventListener('click', async () => {
+    const saved = await setUpdateServerUrl(serverInput?.value ?? '');
+    if (serverInput) serverInput.value = saved;
+    if (portalLink) {
+      portalLink.href = saved;
+      portalLink.textContent = `${saved} ↗`;
+    }
+    window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Servidor guardado ✓' }));
+    await runCheck();
+  });
+
+  installBtn?.addEventListener('click', async () => {
+    const apkUrl = lastResult?.remote?.apkUrl;
+    if (!apkUrl) return;
+
+    installBtn.disabled = true;
+    if (permNote) permNote.hidden = true;
+    if (progressWrap) progressWrap.hidden = false;
+    if (progressText) progressText.textContent = 'Descargando APK...';
+    if (progressPct) progressPct.textContent = '0%';
+    if (progressFill) progressFill.style.width = '0%';
+
+    try {
+      const outcome = await installUpdate(apkUrl, (ev) => {
+        if (progressPct) progressPct.textContent = `${ev.percent}%`;
+        if (progressFill) progressFill.style.width = `${ev.percent}%`;
+      });
+
+      if (outcome === 'permission_required') {
+        if (progressWrap) progressWrap.hidden = true;
+        if (permNote) permNote.hidden = false;
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', { detail: 'Autoriza instalar apps desconocidas para continuar' })
+        );
+      } else if (outcome === 'installing') {
+        if (progressText) progressText.textContent = 'Abriendo instalador de Android...';
+        if (progressPct) progressPct.textContent = '100%';
+        if (progressFill) progressFill.style.width = '100%';
+      } else {
+        if (progressText) progressText.textContent = 'Descarga iniciada en navegador ✓';
+        if (progressPct) progressPct.textContent = '100%';
+        if (progressFill) progressFill.style.width = '100%';
+      }
+    } catch (err) {
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: err instanceof Error ? err.message : 'No se pudo descargar el APK',
+        })
+      );
+    } finally {
+      installBtn.disabled = false;
+    }
+  });
+
+  initUpdaterPage();
+</script>
+
+<style>
+  .upd-status-card,
+  .upd-release-card,
+  .upd-settings-card {
+    padding: 16px;
+    border-radius: 18px;
+    background: #12182c;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    margin-bottom: 14px;
+  }
+
+  .upd-status-card__top {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin-bottom: 14px;
+  }
+
+  .upd-status-card__icon {
+    width: 50px;
+    height: 50px;
+    border-radius: 14px;
+    background: rgba(44, 106, 246, 0.16);
+    border: 1px solid rgba(74, 128, 255, 0.28);
+    color: #7eb0ff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .upd-status-card__meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .upd-status-card__meta strong {
+    font-size: 0.98rem;
+    color: #ffffff;
+  }
+
+  .upd-checked {
+    font-size: 0.74rem;
+    color: #94a3b8;
+  }
+
+  .upd-pill {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.18);
+    color: #cbd5e1;
+    font-size: 0.68rem;
+    font-weight: 700;
+  }
+
+  .upd-pill--ok {
+    background: rgba(58, 227, 156, 0.16);
+    color: #3ae39c;
+  }
+
+  .upd-pill--update {
+    background: rgba(44, 106, 246, 0.25);
+    color: #93c5fd;
+  }
+
+  .upd-pill--warn {
+    background: rgba(234, 179, 8, 0.18);
+    color: #fde047;
+  }
+
+  .upd-btn {
+    width: 100%;
+    height: 46px;
+    border-radius: 13px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+  }
+
+  .upd-btn:active {
+    transform: scale(0.97);
+  }
+
+  .upd-btn:disabled {
+    opacity: 0.65;
+  }
+
+  .upd-btn--primary {
+    background: var(--color-primary);
+    color: #ffffff;
+  }
+
+  .upd-btn--emerald {
+    background: #10b981;
+    color: #052e1e;
+  }
+
+  .upd-btn--secondary {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f8fafc;
+  }
+
+  .upd-btn__spinner {
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    border: 2.5px solid rgba(255, 255, 255, 0.3);
+    border-top-color: #ffffff;
+    animation: spin 0.8s linear infinite;
+  }
+
+  .upd-release-card__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+
+  .upd-release-card__tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: rgba(148, 163, 184, 0.16);
+    color: #cbd5e1;
+    font-size: 0.64rem;
+    font-weight: 700;
+    margin-bottom: 5px;
+  }
+
+  .upd-release-card__tag.is-new {
+    background: rgba(58, 227, 156, 0.18);
+    color: #3ae39c;
+  }
+
+  .upd-release-card__head h2 {
+    font-size: 1.05rem;
+    color: #ffffff;
+  }
+
+  .upd-release-card__size {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #e2e8f0;
+  }
+
+  .upd-release-card__date {
+    font-size: 0.74rem;
+    color: #94a3b8;
+    margin-bottom: 10px;
+  }
+
+  .upd-changelog {
+    padding-left: 18px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.82rem;
+    color: #dbeafe;
+  }
+
+  .upd-progress-wrap {
+    margin-bottom: 12px;
+  }
+
+  .upd-progress-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    color: #cbd5e1;
+    margin-bottom: 6px;
+  }
+
+  .upd-progress-bar {
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+  }
+
+  .upd-progress-bar span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: #3ae39c;
+    transition: width 0.15s ease;
+  }
+
+  .upd-perm-note {
+    font-size: 0.78rem;
+    color: #fde047;
+    background: rgba(234, 179, 8, 0.12);
+    border: 1px solid rgba(234, 179, 8, 0.25);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+  }
+
+  .upd-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .upd-toggle-row strong {
+    display: block;
+    font-size: 0.9rem;
+    color: #ffffff;
+  }
+
+  .upd-toggle-row p {
+    font-size: 0.75rem;
+    color: #94a3b8;
+  }
+
+  .upd-switch {
+    position: relative;
+    width: 48px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+
+  .upd-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+
+  .upd-switch__slider {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: #283353;
+    transition: background-color 0.2s ease;
+    cursor: pointer;
+  }
+
+  .upd-switch__slider::before {
+    content: '';
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: #ffffff;
+    transition: transform 0.2s ease;
+  }
+
+  .upd-switch input:checked + .upd-switch__slider {
+    background: #10b981;
+  }
+
+  .upd-switch input:checked + .upd-switch__slider::before {
+    transform: translateX(20px);
+  }
+
+  .upd-portal-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    font-size: 0.78rem;
+    color: #94a3b8;
+  }
+
+  .upd-portal-row a {
+    color: #7ea8ff;
+    font-weight: 600;
+    word-break: break-all;
+  }
+
+  .upd-advanced {
+    padding-top: 12px;
+  }
+
+  .upd-advanced summary {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #cbd5e1;
+    cursor: pointer;
+  }
+
+  .upd-advanced__body {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .upd-advanced__body input {
+    flex: 1;
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #0b1121;
+    padding: 0 11px;
+    font-size: 0.8rem;
+    color: #f8fafc;
+  }
+
+  .upd-advanced__body button {
+    padding: 0 14px;
+    border-radius: 10px;
+    background: var(--color-primary);
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+</style>

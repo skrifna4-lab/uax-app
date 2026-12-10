@@ -1,0 +1,68 @@
+---
+import { routePath } from '../lib/routes';
+
+interface Props {
+  title: string;
+  subtitle: string;
+  badge?: string;
+}
+
+const { title, subtitle, badge = 'Módulo UAX' } = Astro.props;
+---
+
+<div class="module-head">
+  <div class="module-head__top">
+    <a href={routePath('/panel')} class="module-head__back" aria-label="Volver al panel">‹</a>
+    <span class="module-head__badge">{badge}</span>
+  </div>
+  <h1 class="module-head__title">{title}</h1>
+  <p class="module-head__sub">{subtitle}</p>
+</div>
+
+<style>
+  .module-head {
+    margin-bottom: 18px;
+  }
+
+  .module-head__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .module-head__back {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #141c34;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #e2e8f0;
+    font-size: 1.2rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .module-head__badge {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(74, 128, 255, 0.16);
+    color: #8ab4ff;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+
+  .module-head__title {
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.2;
+  }
+
+  .module-head__sub {
+    font-size: 0.84rem;
+    color: #94a3b8;
+    margin-top: 3px;
+  }
+</style>

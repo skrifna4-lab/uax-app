@@ -1,0 +1,525 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AppHeader from '../components/AppHeader.astro';
+import UrgentBanner from '../components/UrgentBanner.astro';
+import { COURSES } from '../lib/api';
+import { routePath } from '../lib/routes';
+---
+
+<BaseLayout title="Cursos" theme="dark" showBottomNav={true}>
+  <AppHeader />
+  <UrgentBanner />
+
+  <section class="courses-section" aria-labelledby="heading-cursos">
+    <div class="section-head">
+      <h1 id="heading-cursos" class="section-head__title">Mis Cursos</h1>
+      <div class="courses-head-actions">
+        <button type="button" id="uax-courses-refresh" class="section-head__link">↻ Sincronizar</button>
+        <button type="button" id="uax-courses-all" class="section-head__link">Ver todo</button>
+      </div>
+    </div>
+
+    <label class="courses-search">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7.5" />
+        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+      </svg>
+      <input
+        id="uax-courses-input"
+        type="search"
+        placeholder="Buscar cursos o docente o compañero...."
+        autocomplete="off"
+      />
+    </label>
+
+    <div class="courses-list" id="uax-courses-list"></div>
+  </section>
+</BaseLayout>
+
+<script>
+  import {
+    COURSES,
+    getAulaCourses,
+    hasCachedKey,
+    isAuthenticated,
+    saveCourseMetaById,
+    type AulaCourseItem,
+  } from '../lib/api';
+  import { routePath } from '../lib/routes';
+
+  const THEMES = ['blue', 'purple', 'charcoal', 'emerald'] as const;
+  const input = document.getElementById('uax-courses-input') as HTMLInputElement | null;
+  const resetBtn = document.getElementById('uax-courses-all');
+  const refreshBtn = document.getElementById('uax-courses-refresh') as HTMLButtonElement | null;
+  const listEl = document.getElementById('uax-courses-list');
+
+  function getCourseBadgeCode(course: Pick<AulaCourseItem, 'shortname' | 'course_code' | 'name'>): string {
+    const code = (course.course_code || course.shortname || '').trim().toUpperCase();
+    if (/^[A-Z]{2,6}\d{2,4}/.test(code)) return code.slice(0, 6);
+    const words = course.name
+      .replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\s]/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (words.length >= 2) return `${words[0][0]}${words[1][0]}`.toUpperCase();
+    return (words[0] || 'UA').slice(0, 2).toUpperCase();
+  }
+
+  function courseSubjectIcon(name: string): string {
+    const low = name.toLowerCase();
+    if (/c[aá]lculo|matem|estad|investigaci[oó]n/.test(low)) {
+      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16"/><path d="M4 15c3-8 6-8 9 0s4 4 7-6"/></svg>';
+    }
+    if (/f[ií]sica/.test(low)) {
+      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.2"/><ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(35 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(-35 12 12)"/></svg>';
+    }
+    return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
+  }
+
+  function applyFilter(query: string) {
+    const q = query.trim().toLowerCase();
+    document.querySelectorAll<HTMLElement>('.course-card').forEach((card) => {
+      const hay = card.dataset.search ?? '';
+      card.style.display = !q || hay.includes(q) ? 'flex' : 'none';
+    });
+  }
+
+  input?.addEventListener('input', () => applyFilter(input.value));
+  resetBtn?.addEventListener('click', () => {
+    if (input) input.value = '';
+    applyFilter('');
+  });
+
+  function renderGuestCourses() {
+    if (!listEl) return;
+    listEl.innerHTML = COURSES.map(
+      (course) => `
+      <article class="course-card course-card--${course.theme}" data-search="${course.name.toLowerCase()}">
+        <div class="course-card__pattern" aria-hidden="true"></div>
+        <div class="course-card__badge"><span class="course-card__badge-code">${course.code}</span></div>
+        <div class="course-card__center">
+          <div class="course-card__progress-row">
+            <span class="course-card__pct">${course.progress}%</span>
+            <div class="course-card__bar"><span class="course-card__bar-fill" style="width:${course.progress}%"></span></div>
+          </div>
+          <h2 class="course-card__name">${course.name}</h2>
+          <p class="course-card__prof"><span>${course.professor}</span></p>
+        </div>
+        <div class="course-card__right">
+          <span class="course-card__hours">${course.scheduleShort}</span>
+          <button type="button" class="course-card__ver">Ver <span>›</span></button>
+        </div>
+      </article>`
+    ).join('');
+    document.querySelectorAll<HTMLElement>('.course-card').forEach((card) => {
+      card.onclick = () => {
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', {
+            detail: 'Inicia sesión con tu cuenta UAX para abrir el curso completo en vivo',
+          })
+        );
+      };
+    });
+  }
+
+  async function navigateToCourse(course: AulaCourseItem) {
+    try {
+      sessionStorage.setItem('uax_active_course', JSON.stringify(course));
+    } catch {
+      // Ignorar
+    }
+    await saveCourseMetaById(course).catch(() => {});
+    const q = new URLSearchParams({
+      id: String(course.id),
+      name: course.name,
+    });
+    window.location.href = routePath(`/curso?${q.toString()}`);
+  }
+
+  function renderRealCourses(courses: AulaCourseItem[]) {
+    if (!listEl || courses.length === 0) return;
+    listEl.innerHTML = '';
+
+    courses.forEach((course, idx) => {
+      const theme = THEMES[idx % THEMES.length];
+      const pct = Math.max(0, Math.min(100, Math.round(course.progress ?? 0)));
+      const code = getCourseBadgeCode(course);
+
+      const card = document.createElement('article');
+      card.className = `course-card course-card--${theme}`;
+      card.style.cursor = 'pointer';
+      card.dataset.search = `${course.name} ${course.teacher || ''} ${course.shortname || ''}`.toLowerCase();
+
+      card.innerHTML = `
+        <div class="course-card__pattern" aria-hidden="true"></div>
+        <div class="course-card__badge">
+          <span class="course-card__badge-ico">${courseSubjectIcon(course.name)}</span>
+          <span class="course-card__badge-code"></span>
+        </div>
+        <div class="course-card__center">
+          <div class="course-card__progress-row">
+            <span class="course-card__pct">${pct}%</span>
+            <div class="course-card__bar"><span class="course-card__bar-fill" style="width: ${pct}%"></span></div>
+          </div>
+          <h2 class="course-card__name"></h2>
+          <p class="course-card__prof">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="8" r="3.5" />
+              <path d="M5 20c1.4-3.2 4-4.6 7-4.6s5.6 1.4 7 4.6" />
+            </svg>
+            <span></span>
+          </p>
+        </div>
+        <div class="course-card__right">
+          <span class="course-card__hours">${course.classification === 'inprogress' ? 'Activo' : 'Curso'}</span>
+          <button type="button" class="course-card__ver">Ver <span>›</span></button>
+        </div>
+      `;
+
+      const badgeCode = card.querySelector('.course-card__badge-code');
+      if (badgeCode) badgeCode.textContent = code;
+      const nameEl = card.querySelector('.course-card__name');
+      if (nameEl) nameEl.textContent = course.name;
+      const profSpan = card.querySelector('.course-card__prof span');
+      if (profSpan) profSpan.textContent = course.teacher || 'Docente UAC';
+
+      card.addEventListener('click', () => {
+        void navigateToCourse(course);
+      });
+
+      listEl.appendChild(card);
+    });
+
+    applyFilter(input?.value ?? '');
+  }
+
+  async function loadCourses(forceRefresh = false) {
+    if (!(await isAuthenticated())) {
+      renderGuestCourses();
+      return;
+    }
+
+    const setLoading = (show: boolean, text?: string) =>
+      window.dispatchEvent(new CustomEvent('uax:loading', { detail: { show, text } }));
+    const hasCache = await hasCachedKey('aula:cursos');
+    if (forceRefresh || !hasCache) {
+      setLoading(true, forceRefresh ? 'Actualizando tus cursos...' : 'Cargando cursos desde Aula Virtual...');
+    }
+
+    if (refreshBtn) {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = 'Sincronizando...';
+    }
+
+    try {
+      const { data } = await getAulaCourses(forceRefresh);
+      const activeFirst = [...(data.courses || [])].sort((a, b) => {
+        if (a.classification === 'inprogress' && b.classification !== 'inprogress') return -1;
+        if (a.classification !== 'inprogress' && b.classification === 'inprogress') return 1;
+        return 0;
+      });
+      renderRealCourses(activeFirst);
+    } catch (err) {
+      if (forceRefresh) {
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', {
+            detail: err instanceof Error ? err.message : 'No se pudieron actualizar los cursos',
+          })
+        );
+      }
+    } finally {
+      setLoading(false);
+      if (refreshBtn) {
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = '↻ Sincronizar';
+      }
+    }
+  }
+
+  refreshBtn?.addEventListener('click', () => loadCourses(true));
+
+  loadCourses(false);
+</script>
+
+<style>
+  .courses-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .courses-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 14px;
+    background-color: #13192b;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    color: #6b7796;
+    margin-bottom: 18px;
+  }
+
+  .courses-search input {
+    width: 100%;
+    border: none;
+    background: transparent;
+    outline: none;
+    font-size: 0.85rem;
+    color: #f8fafc;
+  }
+
+  .courses-search input::placeholder {
+    color: #6b7796;
+  }
+
+  .courses-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  :global(.course-card) {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 16px;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  :global(.course-card--blue) {
+    background: linear-gradient(135deg, #134a84 0%, #0c315f 100%);
+  }
+
+  :global(.course-card--purple) {
+    background: linear-gradient(135deg, #434085 0%, #2d2b60 100%);
+  }
+
+  :global(.course-card--charcoal) {
+    background: linear-gradient(135deg, #404954 0%, #2b323b 100%);
+  }
+
+  :global(.course-card--emerald) {
+    background: linear-gradient(135deg, #0b6352 0%, #074139 100%);
+  }
+
+  :global(.course-card__pattern) {
+    position: absolute;
+    inset: 0;
+    opacity: 0.14;
+    background-image: radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.28) 1px, transparent 1px),
+      linear-gradient(135deg, rgba(255, 255, 255, 0.12) 25%, transparent 25%);
+    background-size: 28px 28px;
+    pointer-events: none;
+  }
+
+  :global(.course-card__badge) {
+    position: relative;
+    z-index: 2;
+    width: 62px;
+    height: 62px;
+    border-radius: 15px;
+    background-color: rgba(11, 16, 30, 0.42);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: #ffffff;
+    flex-shrink: 0;
+  }
+
+  :global(.course-card__badge-ico) {
+    display: inline-flex;
+    opacity: 0.9;
+  }
+
+  :global(.course-card__center) {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    min-width: 0;
+  }
+
+  :global(.course-card__progress-row) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  :global(.course-card__pct) {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background-color: rgba(8, 12, 24, 0.44);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #f8fafc;
+  }
+
+  :global(.course-card__bar) {
+    flex: 1;
+    max-width: 112px;
+    height: 6px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.22);
+    overflow: hidden;
+  }
+
+  :global(.course-card__bar-fill) {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background-color: var(--color-success);
+  }
+
+  :global(.course-card__name) {
+    font-size: 1rem;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.2;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :global(.course-card__prof) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    color: rgba(226, 232, 240, 0.85);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :global(.course-card__prof svg) {
+    color: #60a5fa;
+    flex-shrink: 0;
+  }
+
+  :global(.course-card__right) {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  :global(.course-card__hours) {
+    font-size: 0.74rem;
+    color: rgba(241, 245, 249, 0.9);
+  }
+
+  :global(.course-card__ver) {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #93c5fd;
+  }
+
+  .cs-detail {
+    max-height: 210px;
+    overflow-y: auto;
+    margin-bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.8rem;
+    color: #94a3b8;
+  }
+
+  :global(.cs-subhead) {
+    font-size: 0.74rem;
+    color: #93c5fd;
+    margin-top: 6px;
+  }
+
+  :global(.cs-row),
+  :global(.cs-sec) {
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  :global(.cs-sec) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  :global(.cs-sec__title) {
+    color: #e2e8f0;
+    font-weight: 600;
+    font-size: 0.78rem;
+  }
+
+  :global(.cs-sec small) {
+    color: #64748b;
+    font-size: 0.7rem;
+  }
+
+  .cs-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .cs-head h3 {
+    font-size: 1.05rem;
+    font-weight: 800;
+  }
+
+  .cs-head button {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+  }
+
+  .cs-meta {
+    font-size: 0.84rem;
+    color: #94a3b8;
+    line-height: 1.45;
+    margin-bottom: 14px;
+  }
+
+  .cs-links {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .cs-link {
+    padding: 11px;
+    border-radius: 12px;
+    background: rgba(74, 128, 255, 0.14);
+    border: 1px solid rgba(74, 128, 255, 0.25);
+    color: #dbeafe;
+    font-size: 0.84rem;
+    font-weight: 600;
+    text-align: center;
+  }
+</style>

@@ -1,0 +1,156 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CondorLogo from '../components/CondorLogo.astro';
+import { routePath } from '../lib/routes';
+---
+
+<BaseLayout title="Bienvenida" showBottomNav={false} theme="light" fullBleed={true}>
+  <section class="welcome-page">
+    <div class="welcome-hero">
+      <div class="welcome-hero__bg" aria-hidden="true"></div>
+      <div class="welcome-hero__overlay" aria-hidden="true"></div>
+
+      <div class="welcome-hero__brand">
+        <CondorLogo size={172} color="#FFFFFF" />
+        <span class="welcome-hero__wordmark">UAX</span>
+      </div>
+    </div>
+
+    <div class="welcome-sheet">
+      <svg class="welcome-sheet__curve" viewBox="0 0 400 44" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0,44 Q200,-12 400,44 L400,44 L0,44 Z" fill="#FFFFFF" />
+      </svg>
+
+      <div class="welcome-sheet__content">
+        <h1 class="welcome-sheet__title">BIENVENIDO</h1>
+        <p class="welcome-sheet__subtitle">
+          Encuentra la conexión entre el sistema ERP y el aula virtual.
+        </p>
+        <a href={routePath('/permisos')} class="welcome-sheet__cta">Iniciar</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .welcome-page {
+    flex: 1;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background-color: #ffffff;
+  }
+
+  .welcome-hero {
+    position: relative;
+    flex: 1 1 60%;
+    min-height: 58dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-top: calc(20px + var(--safe-top));
+    padding-bottom: 36px;
+    overflow: hidden;
+    background-color: #081844;
+  }
+
+  .welcome-hero__bg {
+    position: absolute;
+    inset: 0;
+    background-image: url('/images/uac-facade.png');
+    background-size: cover;
+    background-position: center 45%;
+  }
+
+  .welcome-hero__overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgba(8, 22, 58, 0.12) 0%,
+      rgba(7, 15, 38, 0.24) 100%
+    );
+  }
+
+  .welcome-hero__brand {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    animation: fadeUp 0.5s var(--ease-smooth) forwards;
+  }
+
+  .welcome-hero__wordmark {
+    font-family: var(--font-display);
+    font-size: 3.4rem;
+    line-height: 0.95;
+    letter-spacing: 0.03em;
+    color: #ffffff;
+  }
+
+  .welcome-sheet {
+    position: relative;
+    background: #ffffff;
+    padding: 4px 28px calc(36px + var(--safe-bottom));
+    flex: 0 0 auto;
+    z-index: 3;
+  }
+
+  .welcome-sheet__curve {
+    position: absolute;
+    top: -40px;
+    left: 0;
+    width: 100%;
+    height: 42px;
+    display: block;
+    pointer-events: none;
+  }
+
+  .welcome-sheet__content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding-top: 8px;
+    animation: fadeUp 0.55s var(--ease-smooth) 0.08s both;
+  }
+
+  .welcome-sheet__title {
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: #0e276b;
+    margin-bottom: 10px;
+  }
+
+  .welcome-sheet__subtitle {
+    max-width: 270px;
+    font-size: 0.94rem;
+    line-height: 1.45;
+    color: #707c9c;
+    margin-bottom: 28px;
+  }
+
+  .welcome-sheet__cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 230px;
+    height: 48px;
+    border-radius: 9999px;
+    background-color: #0e276b;
+    color: #ffffff;
+    font-size: 0.96rem;
+    font-weight: 600;
+    box-shadow: 0 10px 24px rgba(14, 39, 107, 0.28);
+    transition: transform 0.16s ease, background-color 0.2s ease;
+  }
+
+  .welcome-sheet__cta:active {
+    transform: scale(0.96);
+    background-color: #0b1f57;
+  }
+</style>
