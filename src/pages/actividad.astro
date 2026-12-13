@@ -1612,16 +1612,13 @@ import { routePath } from '../lib/routes';
   }
 
   .act-topbar {
-    position: sticky;
-    top: 0;
-    z-index: 30;
+    position: relative;
+    z-index: 20;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 8px 0;
-    background: rgba(9, 14, 28, 0.92);
-    backdrop-filter: blur(12px);
+    padding: 4px 0 8px;
   }
 
   .act-topbar__left {

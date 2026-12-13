@@ -33,6 +33,7 @@ export interface ThemePrefs {
 
 export const THEME_PREFS_KEY = 'uax_theme_prefs_v1';
 export const THEME_ACTIVE_CSS_KEY = 'uax_active_theme_css_v1';
+export const THEME_ACTIVE_VERSION_KEY = 'uax_theme_css_version_v1';
 export const THEME_WALLPAPER_KEY = 'uax_theme_wallpaper_v1';
 
 const DEFAULT_TETO_WALLPAPER =
@@ -82,7 +83,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: null,
     wallpaperPresets: [],
     cssUrl: '/api/v1/themes/v1-manga-teto.css',
-    version: '1.0',
+    version: '2.0',
   },
   {
     id: 'v2-teto-editorial',
@@ -95,7 +96,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: null,
     wallpaperPresets: [],
     cssUrl: '/api/v1/themes/v2-teto-editorial.css',
-    version: '1.0',
+    version: '2.0',
   },
   {
     id: 'v3-glass-teto',
@@ -108,7 +109,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: DEFAULT_TETO_WALLPAPER,
     wallpaperPresets: DEFAULT_GLASS_PRESETS,
     cssUrl: '/api/v1/themes/v3-glass-teto.css',
-    version: '1.0',
+    version: '2.0',
   },
   {
     id: 'v4-liquid-glass-teto',
@@ -121,7 +122,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: DEFAULT_TETO_WALLPAPER,
     wallpaperPresets: DEFAULT_GLASS_PRESETS,
     cssUrl: '/api/v1/themes/v4-liquid-glass-teto.css',
-    version: '1.0',
+    version: '2.0',
   },
   {
     id: 'v5-linear-vercel',
@@ -134,7 +135,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: null,
     wallpaperPresets: [],
     cssUrl: '/api/v1/themes/v5-linear-vercel.css',
-    version: '1.0',
+    version: '2.0',
   },
   {
     id: 'v6-bento-modular',
@@ -147,7 +148,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: null,
     wallpaperPresets: [],
     cssUrl: '/api/v1/themes/v6-bento-modular.css',
-    version: '1.0',
+    version: '2.0',
   },
   {
     id: 'v7-midnight-gold',
@@ -160,7 +161,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: null,
     wallpaperPresets: [],
     cssUrl: '/api/v1/themes/v7-midnight-gold.css',
-    version: '1.0',
+    version: '2.0',
   },
 ];
 
@@ -191,7 +192,7 @@ export function findThemeMeta(id: string, catalog = BUILTIN_THEME_CATALOG): Them
 
 export async function fetchThemeCatalog(forceRefresh = false): Promise<ThemeDescriptor[]> {
   if (!forceRefresh) {
-    const cached = await getCacheData<ThemeDescriptor[]>('themes:catalog:v1', {
+    const cached = await getCacheData<ThemeDescriptor[]>('themes:catalog:v2', {
       allowExpired: false,
     });
     if (Array.isArray(cached) && cached.length >= 7) {
@@ -205,16 +206,16 @@ export async function fetchThemeCatalog(forceRefresh = false): Promise<ThemeDesc
     if (res.ok) {
       const json = (await res.json()) as { ok?: boolean; themes?: ThemeDescriptor[] };
       if (json.ok && Array.isArray(json.themes) && json.themes.length >= 7) {
-        await setCache('themes:catalog:v1', json.themes, {
+        await setCache('themes:catalog:v2', json.themes, {
           namespace: 'themes',
-          ttlMs: 12 * 60 * 60 * 1000,
+          ttlMs: 2 * 60 * 60 * 1000,
         });
         return json.themes;
       }
     }
   } catch {}
 
-  const stale = await getCacheData<ThemeDescriptor[]>('themes:catalog:v1', { allowExpired: true });
+  const stale = await getCacheData<ThemeDescriptor[]>('themes:catalog:v2', { allowExpired: true });
   return Array.isArray(stale) && stale.length >= 7 ? stale : BUILTIN_THEME_CATALOG;
 }
 
@@ -336,6 +337,7 @@ export async function applyAndSaveTheme(
     JSON.stringify({ themeId: nextPrefs.themeId, mode: nextPrefs.mode })
   );
   await writePref(THEME_ACTIVE_CSS_KEY, cssText);
+  await writePref(THEME_ACTIVE_VERSION_KEY, meta.version || '2.0');
   if (input.wallpaperValue !== undefined) {
     await writePref(THEME_WALLPAPER_KEY, wallpaperValue);
   }
@@ -358,10 +360,13 @@ export async function hydrateSavedTheme(): Promise<ThemePrefs> {
     return prefs;
   }
   let cssText = (await readPref(THEME_ACTIVE_CSS_KEY)) || '';
+  const savedVersion = (await readPref(THEME_ACTIVE_VERSION_KEY)) || '';
+  const builtinMeta = findThemeMeta(prefs.themeId);
   if (!cssText) {
     cssText = await downloadThemeCss(prefs.themeId);
     if (cssText) {
       await writePref(THEME_ACTIVE_CSS_KEY, cssText);
+      await writePref(THEME_ACTIVE_VERSION_KEY, builtinMeta.version);
     }
   }
   injectThemeIntoDom({
@@ -370,6 +375,30 @@ export async function hydrateSavedTheme(): Promise<ThemePrefs> {
     cssText,
     wallpaperValue: prefs.wallpaperValue,
   });
+
+  // Actualización en segundo plano si el servidor publica una nueva versión del estilo CSS
+  void (async () => {
+    try {
+      const remoteCatalog = await fetchThemeCatalog(true);
+      const remoteMeta = findThemeMeta(prefs.themeId, remoteCatalog);
+      if (remoteMeta.id !== 'default' && (!cssText || savedVersion !== remoteMeta.version)) {
+        const freshCss = await downloadThemeCss(prefs.themeId, remoteCatalog);
+        if (freshCss && freshCss !== cssText) {
+          await writePref(THEME_ACTIVE_CSS_KEY, freshCss);
+          await writePref(THEME_ACTIVE_VERSION_KEY, remoteMeta.version);
+          injectThemeIntoDom({
+            themeId: prefs.themeId,
+            mode: prefs.mode,
+            cssText: freshCss,
+            wallpaperValue: prefs.wallpaperValue,
+          });
+        } else if (freshCss && savedVersion !== remoteMeta.version) {
+          await writePref(THEME_ACTIVE_VERSION_KEY, remoteMeta.version);
+        }
+      }
+    } catch {}
+  })();
+
   return prefs;
 }
 
