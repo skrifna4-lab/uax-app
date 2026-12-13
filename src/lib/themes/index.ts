@@ -1,6 +1,18 @@
 import { Preferences } from '@capacitor/preferences';
 import { getApiBaseUrl } from '../api/client';
 import { getCacheData, setCache } from '../db/uax-db';
+import {
+  type AdaptiveGlassPalette,
+  DEFAULT_TETO_PALETTE,
+  applyAdaptivePaletteToHost,
+  extractAdaptivePaletteFromWallpaper,
+} from './adaptive-palette';
+export {
+  type AdaptiveGlassPalette,
+  DEFAULT_TETO_PALETTE,
+  applyAdaptivePaletteToHost,
+  extractAdaptivePaletteFromWallpaper,
+};
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -35,6 +47,7 @@ export const THEME_PREFS_KEY = 'uax_theme_prefs_v1';
 export const THEME_ACTIVE_CSS_KEY = 'uax_active_theme_css_v1';
 export const THEME_ACTIVE_VERSION_KEY = 'uax_theme_css_version_v1';
 export const THEME_WALLPAPER_KEY = 'uax_theme_wallpaper_v1';
+export const THEME_ADAPTIVE_PALETTE_KEY = 'uax_theme_adaptive_palette_v1';
 
 const DEFAULT_TETO_WALLPAPER =
   'https://i.pinimg.com/736x/63/29/2c/63292c855c2395d8738fc117a79b897e.jpg';
@@ -83,7 +96,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: null,
     wallpaperPresets: [],
     cssUrl: '/api/v1/themes/v1-manga-teto.css',
-    version: '2.0',
+    version: '2.2',
   },
   {
     id: 'v2-teto-editorial',
@@ -96,7 +109,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: null,
     wallpaperPresets: [],
     cssUrl: '/api/v1/themes/v2-teto-editorial.css',
-    version: '2.0',
+    version: '2.2',
   },
   {
     id: 'v3-glass-teto',
@@ -109,7 +122,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: DEFAULT_TETO_WALLPAPER,
     wallpaperPresets: DEFAULT_GLASS_PRESETS,
     cssUrl: '/api/v1/themes/v3-glass-teto.css',
-    version: '2.0',
+    version: '2.2',
   },
   {
     id: 'v4-liquid-glass-teto',
@@ -122,7 +135,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: DEFAULT_TETO_WALLPAPER,
     wallpaperPresets: DEFAULT_GLASS_PRESETS,
     cssUrl: '/api/v1/themes/v4-liquid-glass-teto.css',
-    version: '2.0',
+    version: '2.2',
   },
   {
     id: 'v5-linear-vercel',
@@ -135,7 +148,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: null,
     wallpaperPresets: [],
     cssUrl: '/api/v1/themes/v5-linear-vercel.css',
-    version: '2.0',
+    version: '2.2',
   },
   {
     id: 'v6-bento-modular',
@@ -148,7 +161,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: null,
     wallpaperPresets: [],
     cssUrl: '/api/v1/themes/v6-bento-modular.css',
-    version: '2.0',
+    version: '2.2',
   },
   {
     id: 'v7-midnight-gold',
@@ -161,7 +174,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: null,
     wallpaperPresets: [],
     cssUrl: '/api/v1/themes/v7-midnight-gold.css',
-    version: '2.0',
+    version: '2.2',
   },
 ];
 
@@ -275,11 +288,24 @@ export async function loadThemePrefs(): Promise<ThemePrefs> {
   return { themeId: 'default', mode: 'dark', wallpaperValue: wallpaperSaved };
 }
 
+function readSyncAdaptivePalette(expectedSourceKey: string): AdaptiveGlassPalette | null {
+  try {
+    const raw = window.localStorage.getItem(THEME_ADAPTIVE_PALETTE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AdaptiveGlassPalette;
+    if (parsed && parsed.accentRgb && parsed.sourceKey === expectedSourceKey) {
+      return parsed;
+    }
+  } catch {}
+  return null;
+}
+
 export function injectThemeIntoDom(opts: {
   themeId: string;
   mode: ThemeMode;
   cssText: string;
   wallpaperValue?: string;
+  adaptivePalette?: AdaptiveGlassPalette | null;
   targetEl?: HTMLElement | null;
   styleTagId?: string;
 }): void {
@@ -307,14 +333,34 @@ export function injectThemeIntoDom(opts: {
   }
 
   const wp = (opts.wallpaperValue || '').trim();
+  const expectedSourceKey = wp || 'default-teto';
   if (meta.supportsWallpaper) {
     if (wp) {
       host.style.setProperty('--uax-wallpaper-url', wp);
     } else {
       host.style.removeProperty('--uax-wallpaper-url');
     }
+    const paletteToApply =
+      opts.adaptivePalette !== undefined
+        ? opts.adaptivePalette
+        : readSyncAdaptivePalette(expectedSourceKey);
+    if (paletteToApply) {
+      applyAdaptivePaletteToHost(host, paletteToApply);
+    } else if (!wp || wp.includes(DEFAULT_TETO_WALLPAPER)) {
+      applyAdaptivePaletteToHost(host, DEFAULT_TETO_PALETTE);
+    } else {
+      void extractAdaptivePaletteFromWallpaper(wp).then((computed) => {
+        if ((host.getAttribute('data-uax-theme') || '') === meta.id) {
+          applyAdaptivePaletteToHost(host, computed);
+          if (!opts.targetEl) {
+            void writePref(THEME_ADAPTIVE_PALETTE_KEY, JSON.stringify(computed));
+          }
+        }
+      });
+    }
   } else {
     host.style.removeProperty('--uax-wallpaper-url');
+    applyAdaptivePaletteToHost(host, null);
   }
 }
 
@@ -330,6 +376,9 @@ export async function applyAndSaveTheme(
     input.wallpaperValue !== undefined ? input.wallpaperValue : prev.wallpaperValue;
 
   const cssText = meta.id === 'default' ? '' : await downloadThemeCss(meta.id, catalog);
+  const adaptivePalette = meta.supportsWallpaper
+    ? await extractAdaptivePaletteFromWallpaper(wallpaperValue)
+    : null;
   const nextPrefs: ThemePrefs = { themeId: meta.id, mode, wallpaperValue };
 
   await writePref(
@@ -337,16 +386,21 @@ export async function applyAndSaveTheme(
     JSON.stringify({ themeId: nextPrefs.themeId, mode: nextPrefs.mode })
   );
   await writePref(THEME_ACTIVE_CSS_KEY, cssText);
-  await writePref(THEME_ACTIVE_VERSION_KEY, meta.version || '2.0');
+  await writePref(THEME_ACTIVE_VERSION_KEY, meta.version || '2.2');
   if (input.wallpaperValue !== undefined) {
     await writePref(THEME_WALLPAPER_KEY, wallpaperValue);
   }
+  await writePref(
+    THEME_ADAPTIVE_PALETTE_KEY,
+    adaptivePalette ? JSON.stringify(adaptivePalette) : ''
+  );
 
   injectThemeIntoDom({
     themeId: nextPrefs.themeId,
     mode: nextPrefs.mode,
     cssText,
     wallpaperValue: nextPrefs.wallpaperValue,
+    adaptivePalette,
   });
 
   window.dispatchEvent(new CustomEvent('uax:theme-changed', { detail: nextPrefs }));
@@ -369,11 +423,29 @@ export async function hydrateSavedTheme(): Promise<ThemePrefs> {
       await writePref(THEME_ACTIVE_VERSION_KEY, builtinMeta.version);
     }
   }
+
+  let savedPalette: AdaptiveGlassPalette | null = null;
+  if (builtinMeta.supportsWallpaper) {
+    const rawPalette = await readPref(THEME_ADAPTIVE_PALETTE_KEY);
+    if (rawPalette) {
+      try {
+        const parsed = JSON.parse(rawPalette) as AdaptiveGlassPalette;
+        if (parsed && parsed.accentRgb) savedPalette = parsed;
+      } catch {}
+    }
+    const expectedKey = (prefs.wallpaperValue || '').trim() || 'default-teto';
+    if (!savedPalette || savedPalette.sourceKey !== expectedKey) {
+      savedPalette = await extractAdaptivePaletteFromWallpaper(prefs.wallpaperValue);
+      await writePref(THEME_ADAPTIVE_PALETTE_KEY, JSON.stringify(savedPalette));
+    }
+  }
+
   injectThemeIntoDom({
     themeId: prefs.themeId,
     mode: prefs.mode,
     cssText,
     wallpaperValue: prefs.wallpaperValue,
+    adaptivePalette: savedPalette,
   });
 
   // Actualización en segundo plano si el servidor publica una nueva versión del estilo CSS

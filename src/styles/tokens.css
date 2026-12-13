@@ -67,7 +67,7 @@
   --radius-full: 9999px;
 
   /* Layout y Safe Areas */
-  --bottom-nav-height: 74px;
+  --bottom-nav-height: 56px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);

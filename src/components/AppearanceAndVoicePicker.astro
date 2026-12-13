@@ -215,9 +215,9 @@ const { context = 'config' } = Astro.props;
 
           <div class="pv-dock-wrap">
             <nav class="bottom-nav pv-bottom-nav" aria-hidden="true">
-              <span class="bottom-nav__item is-active"><span>⊞</span><span class="bottom-nav__lbl">Inicio</span></span>
-              <span class="bottom-nav__item"><span>▤</span><span class="bottom-nav__lbl">Cursos</span></span>
-              <span class="bottom-nav__center-wrap"><span class="bottom-nav__fab">▲</span></span>
+              <span class="bottom-nav__item"><span>⊞</span><span class="bottom-nav__lbl">Cursos</span></span>
+              <span class="bottom-nav__item"><span>▤</span><span class="bottom-nav__lbl">Notas</span></span>
+              <span class="bottom-nav__center-wrap"><span class="bottom-nav__fab is-active">▲</span></span>
               <span class="bottom-nav__item"><span>◷</span><span class="bottom-nav__lbl">Horario</span></span>
               <span class="bottom-nav__item"><span>☺</span><span class="bottom-nav__lbl">Perfil</span></span>
             </nav>
@@ -242,6 +242,7 @@ const { context = 'config' } = Astro.props;
     BUILTIN_THEME_CATALOG,
     compressWallpaperFileToCssUrl,
     downloadThemeCss,
+    extractAdaptivePaletteFromWallpaper,
     fetchThemeCatalog,
     findThemeMeta,
     injectThemeIntoDom,
@@ -513,12 +514,18 @@ const { context = 'config' } = Astro.props;
         pvModeBtn.textContent = selectedMode === 'light' ? 'Ver Oscuro' : 'Ver Claro';
       }
 
-      const cssText = meta.id === 'default' ? '' : await downloadThemeCss(meta.id, catalog);
+      const [cssText, adaptivePalette] = await Promise.all([
+        meta.id === 'default' ? Promise.resolve('') : downloadThemeCss(meta.id, catalog),
+        meta.supportsWallpaper
+          ? extractAdaptivePaletteFromWallpaper(selectedWallpaper)
+          : Promise.resolve(null),
+      ]);
       injectThemeIntoDom({
         themeId: meta.id,
         mode: selectedMode,
         cssText,
         wallpaperValue: meta.supportsWallpaper ? selectedWallpaper : undefined,
+        adaptivePalette,
         targetEl: pvStage,
         styleTagId: 'uax-preview-theme-style',
       });
@@ -563,7 +570,11 @@ const { context = 'config' } = Astro.props;
         setStatus('Procesando imagen de fondo...');
         selectedWallpaper = await compressWallpaperFileToCssUrl(file);
         renderThemeSelectionUi();
-        setStatus('Fondo listo. Toca "Descargar y aplicar" o "Vista previa en vivo".');
+        const meta = findThemeMeta(selectedThemeId, catalog);
+        if (meta.supportsWallpaper) {
+          void extractAdaptivePaletteFromWallpaper(selectedWallpaper);
+        }
+        setStatus('Fondo listo con paleta adaptativa ✓. Toca "Descargar y aplicar" o "Vista previa en vivo".');
       } catch (err) {
         setStatus(err instanceof Error ? err.message : 'Error leyendo imagen', true);
       } finally {

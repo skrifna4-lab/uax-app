@@ -5,6 +5,9 @@ import { routePath } from '../lib/routes';
 const currentPath = Astro.url.pathname.replace(/\/index\.html$/, '').replace(/\/$/, '') || '/';
 const isActive = (path: string) => currentPath === path;
 const isCoursesActive = ['/cursos', '/curso', '/actividad'].includes(currentPath);
+const isGradesActive = ['/notas', '/asistencia'].includes(currentPath);
+const isHomeActive = currentPath === '/panel' || currentPath === '/';
+const isScheduleActive = currentPath === '/horario';
 const isProfileActive = ['/mi-perfil', '/configuracion', '/perfil'].includes(currentPath);
 ---
 
@@ -33,15 +36,21 @@ const isProfileActive = ['/mi-perfil', '/configuracion', '/perfil'].includes(cur
       </svg>
       <span>Sincronizar</span>
     </button>
+    <a href={routePath('/asistente-ia')} class="fab-menu-item" role="menuitem">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z" />
+      </svg>
+      <span>Asistente IA</span>
+    </a>
   </div>
 </div>
 
 <nav class="bottom-nav" aria-label="Navegación principal">
   <a
-    href={routePath('/panel')}
-    class:list={['bottom-nav__item', { 'is-active': isActive('/panel') }]}
-    aria-label="Inicio"
-    aria-current={isActive('/panel') ? 'page' : undefined}
+    href={routePath('/cursos')}
+    class:list={['bottom-nav__item', { 'is-active': isCoursesActive }]}
+    aria-label="Cursos"
+    aria-current={isCoursesActive ? 'page' : undefined}
   >
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" />
@@ -49,39 +58,39 @@ const isProfileActive = ['/mi-perfil', '/configuracion', '/perfil'].includes(cur
       <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" />
       <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" />
     </svg>
-    <span class="bottom-nav__lbl">Inicio</span>
+    <span class="bottom-nav__lbl">Cursos</span>
   </a>
 
   <a
-    href={routePath('/cursos')}
-    class:list={['bottom-nav__item', { 'is-active': isCoursesActive }]}
-    aria-label="Mis Cursos"
-    aria-current={isCoursesActive ? 'page' : undefined}
+    href={routePath('/notas')}
+    class:list={['bottom-nav__item', { 'is-active': isGradesActive }]}
+    aria-label="Notas"
+    aria-current={isGradesActive ? 'page' : undefined}
   >
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <rect x="5" y="3.5" width="14" height="17" rx="2.4" />
       <line x1="8.5" y1="3.5" x2="8.5" y2="20.5" />
     </svg>
-    <span class="bottom-nav__lbl">Cursos</span>
+    <span class="bottom-nav__lbl">Notas</span>
   </a>
 
   <div class="bottom-nav__center-wrap">
     <a
-      href={routePath('/asistente-ia')}
+      href={routePath('/panel')}
       id="uax-bottom-fab"
-      class:list={['bottom-nav__fab', { 'is-active': isActive('/asistente-ia') }]}
-      aria-label="Asistente IA (mantén presionado para herramientas)"
-      aria-current={isActive('/asistente-ia') ? 'page' : undefined}
+      class:list={['bottom-nav__fab', { 'is-active': isHomeActive }]}
+      aria-label="Inicio (mantén presionado para herramientas)"
+      aria-current={isHomeActive ? 'page' : undefined}
     >
-      <NeonALogo size={36} />
+      <NeonALogo size={28} />
     </a>
   </div>
 
   <a
     href={routePath('/horario')}
-    class:list={['bottom-nav__item', { 'is-active': isActive('/horario') }]}
+    class:list={['bottom-nav__item', { 'is-active': isScheduleActive }]}
     aria-label="Horario"
-    aria-current={isActive('/horario') ? 'page' : undefined}
+    aria-current={isScheduleActive ? 'page' : undefined}
   >
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <rect x="3.5" y="5" width="17" height="15.5" rx="2.4" />
@@ -201,14 +210,15 @@ const isProfileActive = ['/mi-perfil', '/configuracion', '/perfil'].includes(cur
     max-width: 480px;
     z-index: 60;
     display: grid;
-    grid-template-columns: 1fr 1fr 78px 1fr 1fr;
+    grid-template-columns: 1fr 1fr 68px 1fr 1fr;
     align-items: center;
-    min-height: calc(var(--bottom-nav-height) + var(--safe-bottom));
-    padding: 4px 10px calc(6px + var(--safe-bottom));
+    min-height: calc(56px + var(--safe-bottom));
+    padding: 4px 8px calc(4px + var(--safe-bottom));
     background: linear-gradient(180deg, rgba(16, 26, 56, 0.95) 0%, rgba(10, 15, 31, 0.98) 100%);
     backdrop-filter: blur(16px);
     border-top: 1px solid rgba(98, 128, 255, 0.3);
-    border-radius: 26px 26px 0 0;
+    border-bottom: none;
+    border-radius: 16px 16px 0 0;
     box-shadow: 0 -10px 30px rgba(3, 6, 16, 0.72);
   }
 
@@ -217,15 +227,15 @@ const isProfileActive = ['/mi-perfil', '/configuracion', '/perfil'].includes(cur
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    height: 48px;
+    gap: 2px;
+    height: 42px;
     color: #8f9bb8;
-    border-radius: 14px;
+    border-radius: 12px;
     transition: color 0.18s ease, transform 0.15s ease;
   }
 
   .bottom-nav__lbl {
-    font-size: 0.62rem;
+    font-size: 0.60rem;
     font-weight: 600;
     line-height: 1;
     letter-spacing: 0.01em;
@@ -246,9 +256,9 @@ const isProfileActive = ['/mi-perfil', '/configuracion', '/perfil'].includes(cur
   }
 
   .bottom-nav__fab {
-    width: 64px;
-    height: 64px;
-    margin-top: -34px;
+    width: 50px;
+    height: 50px;
+    margin-top: -18px;
     border-radius: 9999px;
     background: radial-gradient(circle at 50% 45%, #111b3a 0%, #070b18 85%);
     border: 1.5px solid rgba(72, 134, 255, 0.55);
@@ -286,6 +296,9 @@ const isProfileActive = ['/mi-perfil', '/configuracion', '/perfil'].includes(cur
 
   .fab-menu-arc {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 340px;
     gap: 10px;
     padding: 10px;
     border-radius: 20px;
