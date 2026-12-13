@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import CondorLogo from '../components/CondorLogo.astro';
-import { VOZ_CATALOG } from '../lib/tts';
+import AppearanceAndVoicePicker from '../components/AppearanceAndVoicePicker.astro';
 ---
 
 <BaseLayout title="Perfil" showBottomNav={false} theme="dark" fullBleed={true}>
@@ -61,21 +61,7 @@ import { VOZ_CATALOG } from '../lib/tts';
         </div>
       </div>
 
-      <div class="pf-field">
-        <div class="pf-label-row">
-          <label for="uax-input-voice" class="pf-label">Voz de la Inteligencia Artificial</label>
-          <button type="button" id="uax-test-voice-btn" class="pf-test-btn">
-            Probar voz
-          </button>
-        </div>
-        <select id="uax-input-voice" class="pf-control pf-select">
-          {VOZ_CATALOG.map((v) => (
-            <option value={v.id} selected={v.id === 'kumanta'}>
-              {v.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <AppearanceAndVoicePicker context="perfil" />
 
       <div class="pf-preview-box">
         <span class="pf-preview-box__tag">Saludo de bienvenida offline</span>
@@ -107,29 +93,34 @@ import { VOZ_CATALOG } from '../lib/tts';
   } from '../lib/api';
   import { loadUaxState, saveUaxState } from '../lib/storage';
   import { routePath } from '../lib/routes';
+  import { loadThemePrefs } from '../lib/themes';
   import {
     buildWelcomeMessage,
-    fetchAvailableVoices,
     generateAndCacheWelcomeVoice,
-    speakSpanish,
     syncVoicePackOffline,
   } from '../lib/tts';
 
   async function initProfilePage() {
     const firstInput = document.getElementById('uax-input-firstname') as HTMLInputElement | null;
     const lastInput = document.getElementById('uax-input-lastname') as HTMLInputElement | null;
-    const voiceSelect = document.getElementById('uax-input-voice') as HTMLSelectElement | null;
+    const voiceSelect = document.getElementById('uax-avp-voice-select') as HTMLSelectElement | null;
+    const voiceAppCheck = document.getElementById('uax-avp-voice-app') as HTMLInputElement | null;
+    const voicePushCheck = document.getElementById('uax-avp-voice-push') as HTMLInputElement | null;
     const avatarImg = document.getElementById('uax-profile-avatar') as HTMLImageElement | null;
     const avatarBadge = document.getElementById('uax-profile-avatar-badge');
     const previewEl = document.getElementById('uax-welcome-preview');
-    const testBtn = document.getElementById('uax-test-voice-btn') as HTMLButtonElement | null;
     const submitBtn = document.getElementById('uax-profile-submit') as HTMLButtonElement | null;
     const statusBox = document.getElementById('uax-synth-status');
     const statusText = document.getElementById('uax-synth-status-text');
     const form = document.getElementById('uax-profile-form');
 
     const updatePreview = () => {
-      if (previewEl) {
+      if (!previewEl) return;
+      const appVoiceOn = Boolean(voiceAppCheck?.checked) && (voiceSelect?.value || 'kumanta') !== 'none';
+      if (!appVoiceOn) {
+        previewEl.textContent =
+          'Voz dentro de la app desactivada: entrarás directo sin descargar ni reproducir audios.';
+      } else {
         previewEl.textContent = `"${buildWelcomeMessage(firstInput?.value || 'Joseph Anthony')}"`;
       }
     };
@@ -150,6 +141,7 @@ import { VOZ_CATALOG } from '../lib/tts';
 
     applyStateToInputs();
     firstInput?.addEventListener('input', updatePreview);
+    window.addEventListener('uax:audio-prefs-changed', updatePreview);
 
     if (await isAuthenticated()) {
       authMe()
@@ -159,50 +151,30 @@ import { VOZ_CATALOG } from '../lib/tts';
           if (avatarBadge) {
             avatarBadge.textContent = `Foto sincronizada · ${res.user.escuela || 'ERP UAC'}`;
           }
-          if (voiceSelect && res.user.voice_model_id) {
+          if (voiceSelect && res.user.voice_enabled === false) {
+            voiceSelect.value = 'none';
+          } else if (voiceSelect && res.user.voice_model_id) {
             voiceSelect.value = res.user.voice_model_id;
           }
+          updatePreview();
         })
         .catch(() => {});
     }
-
-    // Cargar catálogo de voces actualizado del backend UAX
-    fetchAvailableVoices().then((voices) => {
-      if (!voiceSelect) return;
-      const desired = state.profile.voice || 'kumanta';
-      voiceSelect.innerHTML = voices
-        .map((v) => `<option value="${v.id.replace(/"/g, '&quot;')}">${v.label.replace(/</g, '&lt;')}</option>`)
-        .join('');
-      voiceSelect.value = voices.some((v) => v.id === desired) ? desired : 'kumanta';
-    });
-
-    testBtn?.addEventListener('click', async () => {
-      const voice = voiceSelect?.value || 'kumanta';
-      const firstName = (firstInput?.value || 'Joseph Anthony').trim();
-      testBtn.disabled = true;
-      testBtn.textContent = 'Sintetizando...';
-      const ok = await speakSpanish(`Hola ${firstName}, esta es mi voz para acompañarte en UAX.`, voice);
-      testBtn.disabled = false;
-      testBtn.textContent = 'Probar voz';
-      if (!ok) {
-        window.dispatchEvent(
-          new CustomEvent('uax:toast', { detail: 'No se pudo previsualizar la voz (sin conexión)' })
-        );
-      }
-    });
 
     form?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const firstName = (firstInput?.value || '').trim() || 'Joseph Anthony';
       const lastName = (lastInput?.value || '').trim() || 'Quispe Condori';
-      const voice = voiceSelect?.value || 'kumanta';
+      const rawVoice = voiceSelect?.value || 'kumanta';
+      const voiceEnabled = Boolean(voiceAppCheck?.checked) && rawVoice !== 'none';
+      const voicePushEnabled = Boolean(voicePushCheck?.checked);
+      const effectiveVoice = voiceEnabled ? rawVoice : 'none';
 
       const firstToken = firstName.split(/\s+/)[0] || firstName;
       const lastInitial = lastName.charAt(0).toUpperCase();
       const shortDisplayName = lastInitial ? `${firstToken} ${lastInitial}.` : firstToken;
 
       if (submitBtn) submitBtn.disabled = true;
-      if (testBtn) testBtn.disabled = true;
       if (statusBox) statusBox.hidden = false;
 
       await saveUaxState({
@@ -213,41 +185,54 @@ import { VOZ_CATALOG } from '../lib/tts';
           firstName,
           lastName,
           name: shortDisplayName,
-          voice,
+          voice: effectiveVoice,
+          voiceEnabled,
+          voiceNotificationsEnabled: voicePushEnabled,
         },
       });
 
+      const themePrefs = await loadThemePrefs();
       const loggedIn = await isAuthenticated();
       if (loggedIn) {
-        if (statusText) statusText.textContent = 'Guardando preferencias y descargando pack de voz Opus...';
+        if (statusText) {
+          statusText.textContent = voiceEnabled
+            ? 'Guardando preferencias y descargando pack de voz Opus...'
+            : 'Guardando estilo y configuración silenciosa...';
+        }
         await authUpdatePreferences({
-          voice_model_id: voice,
+          voice_model_id: effectiveVoice,
+          voice_enabled: voiceEnabled,
+          voice_notifications_enabled: voicePushEnabled,
+          theme_id: themePrefs.themeId,
+          theme_mode: themePrefs.mode,
           thinking_style: state.profile.thinkingStyle || 'analitico',
         }).catch(() => {});
 
-        void syncVoicePackOffline(voice, { force: true });
+        if (voiceEnabled) {
+          void syncVoicePackOffline(effectiveVoice, { force: true });
+        }
       }
 
-      const synth = await generateAndCacheWelcomeVoice(firstName, voice, (attempt, max, label) => {
-        if (statusText) statusText.textContent = `${label} (${attempt}/${max})`;
-      });
+      if (voiceEnabled) {
+        const synth = await generateAndCacheWelcomeVoice(firstName, effectiveVoice, (attempt, max, label) => {
+          if (statusText) statusText.textContent = `${label} (${attempt}/${max})`;
+        });
 
-      if (synth.ok) {
-        if (statusText) statusText.textContent = '¡Audio y pack de voz guardados en caché offline ✓!';
-        try {
-          sessionStorage.setItem('uax_play_welcome_now', '1');
-        } catch {
-          // Ignorar
-        }
-      } else {
-        if (statusText) {
+        if (synth.ok) {
+          if (statusText) statusText.textContent = '¡Audio, estilo y caché guardados ✓!';
+          try {
+            sessionStorage.setItem('uax_play_welcome_now', '1');
+          } catch {}
+        } else if (statusText) {
           statusText.textContent = `Entrando al panel con caché local (${synth.attemptsUsed} intentos)...`;
         }
+      } else if (statusText) {
+        statusText.textContent = 'Configuración guardada sin audio ✓';
       }
 
       window.setTimeout(() => {
         window.location.href = routePath('/panel');
-      }, 650);
+      }, 450);
     });
   }
 

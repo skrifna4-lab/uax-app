@@ -5,6 +5,8 @@ export interface UserProfile {
   lastName: string;
   name: string;
   voice: string;
+  voiceEnabled: boolean;
+  voiceNotificationsEnabled: boolean;
   thinkingStyle: string;
   avatarDataUrl?: string;
 }
@@ -25,6 +27,7 @@ export interface UaxState {
 }
 
 const STORAGE_KEY = 'uax_app_state_v1';
+const VOICE_PUSH_PREF_KEY = 'uax_voice_push_enabled';
 
 export const DEFAULT_STATE: UaxState = {
   onboardingDone: false,
@@ -35,6 +38,8 @@ export const DEFAULT_STATE: UaxState = {
     lastName: 'Quispe Condori',
     name: 'Joseph A.',
     voice: 'kumanta',
+    voiceEnabled: true,
+    voiceNotificationsEnabled: true,
     thinkingStyle: 'analitico',
   },
   connections: {
@@ -105,6 +110,10 @@ export async function loadUaxState(): Promise<UaxState> {
   }
 }
 
+export async function syncVoicePushPreference(enabled: boolean): Promise<void> {
+  await writeRaw(VOICE_PUSH_PREF_KEY, enabled ? 'true' : 'false');
+}
+
 export async function saveUaxState(patch: Partial<UaxState>): Promise<UaxState> {
   const current = await loadUaxState();
   const next: UaxState = {
@@ -120,6 +129,7 @@ export async function saveUaxState(patch: Partial<UaxState>): Promise<UaxState> 
     },
   };
   await writeRaw(STORAGE_KEY, JSON.stringify(next));
+  await syncVoicePushPreference(next.profile.voiceNotificationsEnabled !== false);
   return next;
 }
 

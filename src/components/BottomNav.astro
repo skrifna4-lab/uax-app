@@ -43,12 +43,13 @@ const isProfileActive = ['/mi-perfil', '/configuracion', '/perfil'].includes(cur
     aria-label="Inicio"
     aria-current={isActive('/panel') ? 'page' : undefined}
   >
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" />
       <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" />
       <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" />
       <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" />
     </svg>
+    <span class="bottom-nav__lbl">Inicio</span>
   </a>
 
   <a
@@ -57,10 +58,11 @@ const isProfileActive = ['/mi-perfil', '/configuracion', '/perfil'].includes(cur
     aria-label="Mis Cursos"
     aria-current={isCoursesActive ? 'page' : undefined}
   >
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <rect x="5" y="3.5" width="14" height="17" rx="2.4" />
       <line x1="8.5" y1="3.5" x2="8.5" y2="20.5" />
     </svg>
+    <span class="bottom-nav__lbl">Cursos</span>
   </a>
 
   <div class="bottom-nav__center-wrap">
@@ -71,7 +73,7 @@ const isProfileActive = ['/mi-perfil', '/configuracion', '/perfil'].includes(cur
       aria-label="Asistente IA (mantén presionado para herramientas)"
       aria-current={isActive('/asistente-ia') ? 'page' : undefined}
     >
-      <NeonALogo size={38} />
+      <NeonALogo size={36} />
     </a>
   </div>
 
@@ -81,12 +83,13 @@ const isProfileActive = ['/mi-perfil', '/configuracion', '/perfil'].includes(cur
     aria-label="Horario"
     aria-current={isActive('/horario') ? 'page' : undefined}
   >
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <rect x="3.5" y="5" width="17" height="15.5" rx="2.4" />
       <line x1="3.5" y1="10" x2="20.5" y2="10" />
       <line x1="8" y1="3" x2="8" y2="6.5" />
       <line x1="16" y1="3" x2="16" y2="6.5" />
     </svg>
+    <span class="bottom-nav__lbl">Horario</span>
   </a>
 
   <a
@@ -95,10 +98,11 @@ const isProfileActive = ['/mi-perfil', '/configuracion', '/perfil'].includes(cur
     aria-label="Mi Perfil"
     aria-current={isProfileActive ? 'page' : undefined}
   >
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="12" cy="8.5" r="3.6" />
       <path d="M5 19.5c1.5-3.3 4-4.8 7-4.8s5.5 1.5 7 4.8" />
     </svg>
+    <span class="bottom-nav__lbl">Perfil</span>
   </a>
 </nav>
 
@@ -210,12 +214,21 @@ const isProfileActive = ['/mi-perfil', '/configuracion', '/perfil'].includes(cur
 
   .bottom-nav__item {
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 3px;
     height: 48px;
     color: #8f9bb8;
     border-radius: 14px;
     transition: color 0.18s ease, transform 0.15s ease;
+  }
+
+  .bottom-nav__lbl {
+    font-size: 0.62rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.01em;
   }
 
   .bottom-nav__item:active {

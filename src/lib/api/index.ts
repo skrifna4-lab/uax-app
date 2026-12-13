@@ -200,6 +200,10 @@ export interface BackendUserSummary {
   etapa_registro?: number;
   identidad_verificada?: boolean;
   voice_model_id?: string;
+  voice_enabled?: boolean;
+  voice_notifications_enabled?: boolean;
+  theme_id?: string;
+  theme_mode?: 'light' | 'dark';
   thinking_style?: string;
   erp_estado?: string | null;
   aula_estado?: string | null;
@@ -795,7 +799,9 @@ export async function syncUserSummaryToState(user?: BackendUserSummary | null): 
       firstName,
       lastName,
       name: shortName,
-      voice: user.voice_model_id || current.profile.voice,
+      voice: user.voice_enabled === false ? 'none' : user.voice_model_id || current.profile.voice,
+      voiceEnabled: user.voice_enabled !== false,
+      voiceNotificationsEnabled: user.voice_notifications_enabled !== false,
       thinkingStyle: user.thinking_style || current.profile.thinkingStyle,
       avatarDataUrl: user.imagen_url || current.profile.avatarDataUrl,
     },
@@ -857,6 +863,10 @@ export async function authMe(forceRefresh = false): Promise<AuthMeResponse> {
 
 export async function authUpdatePreferences(input: {
   voice_model_id?: string;
+  voice_enabled?: boolean;
+  voice_notifications_enabled?: boolean;
+  theme_id?: string;
+  theme_mode?: 'light' | 'dark';
   thinking_style?: string;
 }) {
   const res = await uaxRequest<{ ok: true; user: BackendUserSummary }>('/api/v1/auth/preferencias', {

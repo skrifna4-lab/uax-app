@@ -118,6 +118,11 @@ const { defaultName = 'Joseph A.' } = Astro.props;
       if (avatarEl && state.profile.avatarDataUrl) {
         avatarEl.src = state.profile.avatarDataUrl;
       }
+      const ttsBtnEl = document.getElementById('uax-tts-btn') as HTMLButtonElement | null;
+      if (ttsBtnEl) {
+        const voiceOn = state.profile.voiceEnabled !== false && state.profile.voice !== 'none';
+        ttsBtnEl.hidden = !voiceOn;
+      }
     };
     applyProfileHeader();
 
@@ -236,6 +241,7 @@ const { defaultName = 'Joseph A.' } = Astro.props;
 
 <style>
   .app-header {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;

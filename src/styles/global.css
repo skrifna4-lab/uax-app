@@ -38,6 +38,17 @@ a {
   text-decoration: none;
 }
 
+.uax-theme-wallpaper {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
 .app-shell {
   min-height: 100dvh;
   width: 100%;
@@ -46,6 +57,7 @@ a {
   display: flex;
   flex-direction: column;
   position: relative;
+  z-index: 1;
   background-color: var(--color-bg);
   color: var(--color-text);
 }

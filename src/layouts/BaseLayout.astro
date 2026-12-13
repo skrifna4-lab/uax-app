@@ -35,9 +35,33 @@ const themeColor = theme === 'light' ? '#ffffff' : theme === 'navy' ? '#132d72' 
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Anton&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     />
+    <script is:inline>
+      try {
+        var tp = localStorage.getItem('uax_theme_prefs_v1');
+        var tcss = localStorage.getItem('uax_active_theme_css_v1');
+        var twp = localStorage.getItem('uax_theme_wallpaper_v1');
+        if (tp) {
+          var parsed = JSON.parse(tp);
+          if (parsed && parsed.themeId && parsed.themeId !== 'default') {
+            document.documentElement.setAttribute('data-uax-theme', parsed.themeId);
+            if (parsed.mode) document.documentElement.setAttribute('data-uax-mode', parsed.mode);
+          }
+        }
+        if (twp) {
+          document.documentElement.style.setProperty('--uax-wallpaper-url', twp);
+        }
+        if (tcss) {
+          var st = document.createElement('style');
+          st.id = 'uax-theme-style';
+          st.textContent = tcss;
+          document.head.appendChild(st);
+        }
+      } catch (e) {}
+    </script>
     <title>{title} — UAX</title>
   </head>
   <body>
+    <div id="uax-theme-wallpaper" class="uax-theme-wallpaper" aria-hidden="true"></div>
     <div
       class:list={[
         'app-shell',
@@ -66,8 +90,10 @@ const themeColor = theme === 'light' ? '#ffffff' : theme === 'navy' ? '#132d72' 
       import { routePath } from '../lib/routes';
       import { initUaxDb } from '../lib/db/uax-db';
       import { syncPushRegistrationIfAuthenticated } from '../lib/notificaciones';
+      import { hydrateSavedTheme } from '../lib/themes';
 
       void initUaxDb();
+      void hydrateSavedTheme();
       void syncPushRegistrationIfAuthenticated();
 
       let toastTimer: number | undefined;

@@ -1,0 +1,1265 @@
+---
+import { VOZ_CATALOG } from '../lib/tts';
+import { BUILTIN_THEME_CATALOG } from '../lib/themes';
+
+interface Props {
+  context?: 'perfil' | 'config';
+}
+
+const { context = 'config' } = Astro.props;
+---
+
+<div class="avp-root" data-avp-context={context}>
+  <!-- Bloque 1: Voz IA y Notificaciones -->
+  <div class="avp-card">
+    <div class="avp-head">
+      <div>
+        <strong class="avp-title">Voz IA y Alarmas de Tareas</strong>
+        <p class="avp-sub">Elige la voz asistente o desactívala para recibir solo avisos de texto.</p>
+      </div>
+      <span class="avp-pill" id="uax-avp-voice-pill">Activa</span>
+    </div>
+
+    <div class="avp-voice-row">
+      <select id="uax-avp-voice-select" class="avp-select" aria-label="Seleccionar modelo de voz">
+        {VOZ_CATALOG.map((v) => (
+          <option value={v.id} selected={v.id === 'kumanta'}>
+            {v.label}
+          </option>
+        ))}
+      </select>
+      <button type="button" id="uax-avp-test-voice" class="avp-btn-secondary">Probar voz</button>
+    </div>
+
+    <div class="avp-switches">
+      <label class="avp-switch-row">
+        <div>
+          <strong>Voz dentro de la app</strong>
+          <span>Reproducir lecturas de clases, cursos y bienvenida en la interfaz</span>
+        </div>
+        <input type="checkbox" id="uax-avp-voice-app" class="avp-checkbox" checked />
+      </label>
+
+      <label class="avp-switch-row">
+        <div>
+          <strong>Notificaciones con voz hablada</strong>
+          <span>Si lo desactivas, seguirán llegando notificaciones normales de texto sin audio</span>
+        </div>
+        <input type="checkbox" id="uax-avp-voice-push" class="avp-checkbox" checked />
+      </label>
+    </div>
+  </div>
+
+  <!-- Bloque 2: Paletas y Estilos Visuales Descargables -->
+  <div class="avp-card">
+    <div class="avp-head">
+      <div>
+        <strong class="avp-title">Estilo Visual de la App</strong>
+        <p class="avp-sub" id="uax-avp-theme-desc">Descarga un estilo liviano desde el servidor y previsualízalo antes de aplicar.</p>
+      </div>
+      <span class="avp-pill" id="uax-avp-theme-badge">UAX Clásico</span>
+    </div>
+
+    <div class="avp-swatches-grid" id="uax-avp-swatches" role="radiogroup" aria-label="Paletas de estilo visual">
+      {BUILTIN_THEME_CATALOG.map((t) => (
+        <button
+          type="button"
+          class="avp-swatch-btn"
+          data-theme-id={t.id}
+          title={t.name}
+          aria-label={`${t.name}: ${t.tagline}`}
+        >
+          <span
+            class="avp-circle"
+            style={`background: conic-gradient(${t.swatches[1]} 0deg 120deg, ${t.swatches[2]} 120deg 240deg, ${t.swatches[0]} 240deg 360deg);`}
+          ></span>
+          <span class="avp-swatch-name">{t.name}</span>
+        </button>
+      ))}
+    </div>
+
+    <!-- Controles dinámicos del tema seleccionado -->
+    <div class="avp-theme-controls">
+      <div id="uax-avp-mode-wrap" class="avp-control-box" hidden>
+        <span class="avp-control-lbl">Apariencia del tema</span>
+        <div class="avp-mode-pills">
+          <button type="button" class="avp-mode-btn" data-mode="dark">Oscuro</button>
+          <button type="button" class="avp-mode-btn" data-mode="light">Claro</button>
+        </div>
+      </div>
+
+      <p id="uax-avp-mode-single" class="avp-single-note" hidden>
+        Este estilo tiene modo único optimizado.
+      </p>
+
+      <div id="uax-avp-wallpaper-wrap" class="avp-control-box avp-control-box--col" hidden>
+        <div class="avp-wp-top">
+          <span class="avp-control-lbl">Fondo personalizable (solo Glass / Liquid Glass)</span>
+          <button type="button" id="uax-avp-wp-reset" class="avp-mini-link">Restaurar original</button>
+        </div>
+        <div class="avp-wp-presets" id="uax-avp-wp-presets"></div>
+        <label class="avp-wp-upload">
+          <input type="file" id="uax-avp-wp-file" accept="image/*" hidden />
+          <span>Elegir foto o fondo de galería...</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="avp-actions">
+      <button type="button" id="uax-avp-preview-btn" class="avp-btn-secondary">
+        Vista previa en vivo
+      </button>
+      <button type="button" id="uax-avp-apply-btn" class="avp-btn-primary">
+        Descargar y aplicar
+      </button>
+    </div>
+    <p id="uax-avp-status" class="avp-status" hidden></p>
+  </div>
+</div>
+
+<!-- Modal Interactivo de Vista Previa con Datos Falsos -->
+<div id="uax-avp-preview-modal" class="avp-preview-modal" role="dialog" aria-modal="true" aria-label="Vista previa del estilo">
+  <div class="avp-preview-chrome">
+    <div class="avp-preview-topbar">
+      <div>
+        <strong id="uax-pv-title">Vista previa</strong>
+        <span id="uax-pv-meta">Datos de demostración</span>
+      </div>
+      <div class="avp-preview-topbar-actions">
+        <button type="button" id="uax-pv-mode-toggle" class="avp-pv-chip" hidden>Claro / Oscuro</button>
+        <button type="button" id="uax-pv-close" class="avp-pv-close" aria-label="Cerrar vista previa">✕</button>
+      </div>
+    </div>
+
+    <div class="avp-preview-phone">
+      <div id="uax-pv-stage" class="uax-preview-stage">
+        <div class="uax-preview-wallpaper" aria-hidden="true"></div>
+        <div class="app-shell">
+          <div class="app-main">
+            <!-- Header usuario estático (NO fixed: se mueve con el scroll) -->
+            <header class="app-header">
+              <div class="app-header__user">
+                <div class="app-header__avatar-wrap">
+                  <img src="/images/avatar-joseph.jpg" alt="Avatar" class="app-header__avatar" />
+                </div>
+                <div class="app-header__greeting">
+                  <span class="app-header__sub">Bienvenido</span>
+                  <strong class="app-header__name">Joseph L.</strong>
+                </div>
+              </div>
+              <div class="app-header__actions">
+                <span class="app-header__icon-btn app-header__icon-btn--live" aria-hidden="true">🔊</span>
+                <span class="app-header__icon-btn app-header__icon-btn--bell" aria-hidden="true">🔔</span>
+              </div>
+            </header>
+
+            <div class="next-class-card">
+              <div class="next-class-card__icon">★</div>
+              <div class="next-class-card__info">
+                <span class="next-class-card__label">VIERNES · 9:00 A.M.</span>
+                <strong class="next-class-card__course">Gestión de Procesos de Negocio</strong>
+              </div>
+              <span class="next-class-card__room">C-109</span>
+            </div>
+
+            <div class="urgent-banner">
+              <div class="urgent-banner__info">
+                <div class="urgent-banner__top">
+                  <span class="urgent-banner__badge">MEDIA</span>
+                  <span class="urgent-banner__due">15 dic · 6:00 p.m.</span>
+                </div>
+                <div class="urgent-banner__title">TRABAJO DE INVESTIGACIÓN NRO 002</div>
+                <div class="urgent-banner__meta">Cálculo II · No entregado · PDF</div>
+              </div>
+              <span class="urgent-banner__btn">Entrega rápida</span>
+            </div>
+
+            <div class="section-head">
+              <h3 class="section-head__title">Tareas Recientes</h3>
+              <span class="section-head__link">Ver todo</span>
+            </div>
+
+            <div class="task-card pv-task-card">
+              <div class="task-card__media pv-task-media">
+                <div class="task-card__scrim"></div>
+                <div class="task-card__top-badges">
+                  <span class="task-card__type">PENDIENTE</span>
+                  <span class="task-card__due-badge">5 días</span>
+                </div>
+                <div class="task-card__overlay-text">
+                  <span class="task-card__course-pill">CÁLCULO II</span>
+                  <div class="task-card__title">Integrales Dobles en Regiones Generales</div>
+                </div>
+              </div>
+              <div class="task-card__footer">
+                <span class="task-card__date">Entrega <strong>15 dic, 6:00 p.m.</strong></span>
+                <span class="task-card__cta">Abrir →</span>
+              </div>
+            </div>
+
+            <div class="activity-card activity-card--blue">
+              <span class="activity-card__accent"></span>
+              <span class="activity-card__check">✓</span>
+              <div class="activity-card__body">
+                <div class="activity-card__meta-top">
+                  <span class="activity-card__type">PERSONAL</span>
+                  <span class="activity-card__modality">Hoy</span>
+                </div>
+                <div class="activity-card__title">Revisar diagrama BPMN antes de clase</div>
+                <div class="activity-card__chips">
+                  <span class="activity-chip">Aula C-109</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pv-dock-wrap">
+            <nav class="bottom-nav pv-bottom-nav" aria-hidden="true">
+              <span class="bottom-nav__item is-active"><span>⊞</span><span class="bottom-nav__lbl">Inicio</span></span>
+              <span class="bottom-nav__item"><span>▤</span><span class="bottom-nav__lbl">Cursos</span></span>
+              <span class="bottom-nav__center-wrap"><span class="bottom-nav__fab">▲</span></span>
+              <span class="bottom-nav__item"><span>◷</span><span class="bottom-nav__lbl">Horario</span></span>
+              <span class="bottom-nav__item"><span>☺</span><span class="bottom-nav__lbl">Perfil</span></span>
+            </nav>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="avp-preview-foot">
+      <button type="button" id="uax-pv-apply" class="avp-btn-primary">
+        Aplicar este estilo a la app
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { authUpdatePreferences, isAuthenticated } from '../lib/api';
+  import { loadUaxState, saveUaxState } from '../lib/storage';
+  import {
+    applyAndSaveTheme,
+    BUILTIN_THEME_CATALOG,
+    compressWallpaperFileToCssUrl,
+    downloadThemeCss,
+    fetchThemeCatalog,
+    findThemeMeta,
+    injectThemeIntoDom,
+    loadThemePrefs,
+    type ThemeDescriptor,
+    type ThemeMode,
+  } from '../lib/themes';
+  import { fetchAvailableVoices, speakSpanish, syncVoicePackOffline } from '../lib/tts';
+
+  async function initAppearanceAndVoicePicker() {
+    const root = document.querySelector('.avp-root') as HTMLElement | null;
+    if (!root) return;
+
+    const context = root.dataset.avpContext || 'config';
+    const voiceSelect = document.getElementById('uax-avp-voice-select') as HTMLSelectElement | null;
+    const testVoiceBtn = document.getElementById('uax-avp-test-voice') as HTMLButtonElement | null;
+    const voiceAppCheck = document.getElementById('uax-avp-voice-app') as HTMLInputElement | null;
+    const voicePushCheck = document.getElementById('uax-avp-voice-push') as HTMLInputElement | null;
+    const voicePill = document.getElementById('uax-avp-voice-pill');
+
+    const swatchesWrap = document.getElementById('uax-avp-swatches');
+    const themeBadge = document.getElementById('uax-avp-theme-badge');
+    const themeDesc = document.getElementById('uax-avp-theme-desc');
+    const modeWrap = document.getElementById('uax-avp-mode-wrap');
+    const modeSingle = document.getElementById('uax-avp-mode-single');
+    const wpWrap = document.getElementById('uax-avp-wallpaper-wrap');
+    const wpPresetsWrap = document.getElementById('uax-avp-wp-presets');
+    const wpFileInput = document.getElementById('uax-avp-wp-file') as HTMLInputElement | null;
+    const wpResetBtn = document.getElementById('uax-avp-wp-reset');
+    const previewBtn = document.getElementById('uax-avp-preview-btn') as HTMLButtonElement | null;
+    const applyBtn = document.getElementById('uax-avp-apply-btn') as HTMLButtonElement | null;
+    const statusEl = document.getElementById('uax-avp-status');
+
+    const pvModal = document.getElementById('uax-avp-preview-modal');
+    const pvStage = document.getElementById('uax-pv-stage');
+    const pvTitle = document.getElementById('uax-pv-title');
+    const pvMeta = document.getElementById('uax-pv-meta');
+    const pvModeBtn = document.getElementById('uax-pv-mode-toggle') as HTMLButtonElement | null;
+    const pvCloseBtn = document.getElementById('uax-pv-close');
+    const pvApplyBtn = document.getElementById('uax-pv-apply') as HTMLButtonElement | null;
+
+    let catalog: ThemeDescriptor[] = BUILTIN_THEME_CATALOG;
+    let state = await loadUaxState();
+    const initialPrefs = await loadThemePrefs();
+
+    let selectedThemeId = initialPrefs.themeId || 'default';
+    let selectedMode: ThemeMode = initialPrefs.mode || 'dark';
+    let selectedWallpaper = initialPrefs.wallpaperValue || '';
+
+    const setStatus = (msg: string, isError = false) => {
+      if (!statusEl) return;
+      statusEl.textContent = msg;
+      statusEl.hidden = !msg;
+      statusEl.classList.toggle('is-error', isError);
+    };
+
+    const syncVoicePill = () => {
+      const voiceId = voiceSelect?.value || 'kumanta';
+      const appOn = Boolean(voiceAppCheck?.checked) && voiceId !== 'none';
+      const pushOn = Boolean(voicePushCheck?.checked);
+      if (voicePill) {
+        if (!appOn && !pushOn) {
+          voicePill.textContent = 'Sin voz';
+        } else if (!pushOn) {
+          voicePill.textContent = 'Push solo texto';
+        } else if (!appOn) {
+          voicePill.textContent = 'Solo alarmas';
+        } else {
+          voicePill.textContent = 'Voz activa';
+        }
+      }
+      if (testVoiceBtn) {
+        testVoiceBtn.disabled = !appOn;
+      }
+    };
+
+    // Inicializar estado de voz
+    if (voiceSelect) {
+      voiceSelect.value = state.profile.voiceEnabled === false ? 'none' : state.profile.voice || 'kumanta';
+    }
+    if (voiceAppCheck) {
+      voiceAppCheck.checked = state.profile.voiceEnabled !== false && state.profile.voice !== 'none';
+    }
+    if (voicePushCheck) {
+      voicePushCheck.checked = state.profile.voiceNotificationsEnabled !== false;
+    }
+    syncVoicePill();
+
+    fetchAvailableVoices()
+      .then((voices) => {
+        if (!voiceSelect) return;
+        const currentVal = voiceSelect.value;
+        voiceSelect.innerHTML = voices
+          .map(
+            (v) =>
+              `<option value="${v.id.replace(/"/g, '&quot;')}">${v.label.replace(/</g, '&lt;')}</option>`
+          )
+          .join('');
+        voiceSelect.value = voices.some((v) => v.id === currentVal) ? currentVal : 'kumanta';
+        syncVoicePill();
+      })
+      .catch(() => {});
+
+    const persistAudioPrefs = async (showToast = true) => {
+      const selectedVoice = voiceSelect?.value || 'kumanta';
+      const appEnabled = Boolean(voiceAppCheck?.checked) && selectedVoice !== 'none';
+      const pushEnabled = Boolean(voicePushCheck?.checked);
+
+      state = await saveUaxState({
+        profile: {
+          ...state.profile,
+          voice: appEnabled ? selectedVoice : 'none',
+          voiceEnabled: appEnabled,
+          voiceNotificationsEnabled: pushEnabled,
+        },
+      });
+      syncVoicePill();
+
+      window.dispatchEvent(
+        new CustomEvent('uax:audio-prefs-changed', {
+          detail: {
+            voice: state.profile.voice,
+            voiceEnabled: appEnabled,
+            voiceNotificationsEnabled: pushEnabled,
+          },
+        })
+      );
+
+      if (context === 'config' && (await isAuthenticated())) {
+        await authUpdatePreferences({
+          voice_model_id: appEnabled ? selectedVoice : 'none',
+          voice_enabled: appEnabled,
+          voice_notifications_enabled: pushEnabled,
+        }).catch(() => {});
+        if (appEnabled) {
+          void syncVoicePackOffline(selectedVoice);
+        }
+        if (showToast) {
+          window.dispatchEvent(
+            new CustomEvent('uax:toast', {
+              detail: pushEnabled
+                ? 'Preferencias de voz actualizadas ✓'
+                : 'Notificaciones configuradas en solo texto ✓',
+            })
+          );
+        }
+      }
+    };
+
+    voiceSelect?.addEventListener('change', () => {
+      if (voiceSelect.value === 'none' && voiceAppCheck) {
+        voiceAppCheck.checked = false;
+      } else if (voiceSelect.value !== 'none' && voiceAppCheck && !voiceAppCheck.checked) {
+        voiceAppCheck.checked = true;
+      }
+      void persistAudioPrefs(true);
+    });
+
+    voiceAppCheck?.addEventListener('change', () => {
+      if (voiceAppCheck.checked && voiceSelect && voiceSelect.value === 'none') {
+        voiceSelect.value = 'kumanta';
+      }
+      void persistAudioPrefs(true);
+    });
+
+    voicePushCheck?.addEventListener('change', () => {
+      void persistAudioPrefs(true);
+    });
+
+    testVoiceBtn?.addEventListener('click', async () => {
+      const v = voiceSelect?.value || 'kumanta';
+      if (v === 'none' || !voiceAppCheck?.checked) return;
+      testVoiceBtn.disabled = true;
+      testVoiceBtn.textContent = 'Probando...';
+      await speakSpanish('Hola, así sonarán tus avisos y horarios en UAX.', v);
+      testVoiceBtn.disabled = false;
+      testVoiceBtn.textContent = 'Probar voz';
+      syncVoicePill();
+    });
+
+    const renderThemeSelectionUi = () => {
+      const meta = findThemeMeta(selectedThemeId, catalog);
+      if (!meta.modes.includes(selectedMode)) {
+        selectedMode = meta.defaultMode;
+      }
+
+      if (themeBadge) themeBadge.textContent = meta.name;
+      if (themeDesc) themeDesc.textContent = meta.tagline;
+
+      swatchesWrap?.querySelectorAll<HTMLButtonElement>('.avp-swatch-btn').forEach((btn) => {
+        btn.classList.toggle('is-selected', btn.dataset.themeId === meta.id);
+      });
+
+      const hasDualMode = meta.modes.length > 1;
+      if (modeWrap) modeWrap.hidden = !hasDualMode;
+      if (modeSingle) modeSingle.hidden = hasDualMode;
+
+      modeWrap?.querySelectorAll<HTMLButtonElement>('.avp-mode-btn').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.dataset.mode === selectedMode);
+      });
+
+      if (wpWrap) {
+        wpWrap.hidden = !meta.supportsWallpaper;
+      }
+      if (meta.supportsWallpaper && wpPresetsWrap) {
+        wpPresetsWrap.innerHTML = meta.wallpaperPresets
+          .map((p) => {
+            const isSel =
+              (!selectedWallpaper && p.id === 'teto') || selectedWallpaper === p.value;
+            return `<button type="button" class="avp-wp-chip ${isSel ? 'is-active' : ''}" data-wp="${p.value.replace(/"/g, '&quot;')}">${p.label}</button>`;
+          })
+          .join('');
+      }
+    };
+
+    const applySelectedTheme = async () => {
+      const meta = findThemeMeta(selectedThemeId, catalog);
+      if (applyBtn) {
+        applyBtn.disabled = true;
+        applyBtn.textContent = meta.id === 'default' ? 'Aplicando...' : 'Descargando estilo...';
+      }
+      setStatus(
+        meta.id === 'default'
+          ? 'Restaurando estilo original UAX...'
+          : `Descargando ${meta.name} desde servidor...`
+      );
+
+      try {
+        const saved = await applyAndSaveTheme(
+          {
+            themeId: meta.id,
+            mode: selectedMode,
+            wallpaperValue: meta.supportsWallpaper ? selectedWallpaper : undefined,
+          },
+          catalog
+        );
+        if (await isAuthenticated()) {
+          void authUpdatePreferences({
+            theme_id: saved.themeId,
+            theme_mode: saved.mode,
+          }).catch(() => {});
+        }
+        setStatus(`Estilo "${meta.name}" (${saved.mode === 'light' ? 'Claro' : 'Oscuro'}) aplicado ✓`);
+        window.dispatchEvent(
+          new CustomEvent('uax:toast', { detail: `Tema ${meta.name} aplicado ✓` })
+        );
+      } catch (err) {
+        setStatus(
+          err instanceof Error ? err.message : 'No se pudo descargar el estilo del servidor',
+          true
+        );
+      } finally {
+        if (applyBtn) {
+          applyBtn.disabled = false;
+          applyBtn.textContent = 'Descargar y aplicar';
+        }
+      }
+    };
+
+    const openLivePreview = async () => {
+      const meta = findThemeMeta(selectedThemeId, catalog);
+      if (!pvModal || !pvStage) return;
+
+      pvModal.classList.add('is-open');
+      if (pvTitle) pvTitle.textContent = meta.name;
+      if (pvMeta) pvMeta.textContent = 'Cargando vista previa...';
+      if (pvModeBtn) {
+        pvModeBtn.hidden = meta.modes.length <= 1;
+        pvModeBtn.textContent = selectedMode === 'light' ? 'Ver Oscuro' : 'Ver Claro';
+      }
+
+      const cssText = meta.id === 'default' ? '' : await downloadThemeCss(meta.id, catalog);
+      injectThemeIntoDom({
+        themeId: meta.id,
+        mode: selectedMode,
+        cssText,
+        wallpaperValue: meta.supportsWallpaper ? selectedWallpaper : undefined,
+        targetEl: pvStage,
+        styleTagId: 'uax-preview-theme-style',
+      });
+      if (pvMeta) {
+        pvMeta.textContent = `${selectedMode === 'light' ? 'Modo Claro' : 'Modo Oscuro'} · Datos demo`;
+      }
+    };
+
+    swatchesWrap?.addEventListener('click', (e) => {
+      const btn = (e.target as Element | null)?.closest('.avp-swatch-btn') as HTMLButtonElement | null;
+      if (!btn?.dataset.themeId) return;
+      selectedThemeId = btn.dataset.themeId;
+      const meta = findThemeMeta(selectedThemeId, catalog);
+      selectedMode = meta.defaultMode;
+      renderThemeSelectionUi();
+      setStatus(`Seleccionado: ${meta.name}. Toca "Vista previa en vivo" o "Descargar y aplicar".`);
+    });
+
+    modeWrap?.addEventListener('click', (e) => {
+      const btn = (e.target as Element | null)?.closest('.avp-mode-btn') as HTMLButtonElement | null;
+      if (!btn?.dataset.mode) return;
+      selectedMode = btn.dataset.mode as ThemeMode;
+      renderThemeSelectionUi();
+    });
+
+    wpPresetsWrap?.addEventListener('click', (e) => {
+      const btn = (e.target as Element | null)?.closest('.avp-wp-chip') as HTMLButtonElement | null;
+      if (!btn) return;
+      selectedWallpaper = btn.dataset.wp || '';
+      renderThemeSelectionUi();
+    });
+
+    wpResetBtn?.addEventListener('click', () => {
+      selectedWallpaper = '';
+      renderThemeSelectionUi();
+    });
+
+    wpFileInput?.addEventListener('change', async () => {
+      const file = wpFileInput.files?.[0];
+      if (!file) return;
+      try {
+        setStatus('Procesando imagen de fondo...');
+        selectedWallpaper = await compressWallpaperFileToCssUrl(file);
+        renderThemeSelectionUi();
+        setStatus('Fondo listo. Toca "Descargar y aplicar" o "Vista previa en vivo".');
+      } catch (err) {
+        setStatus(err instanceof Error ? err.message : 'Error leyendo imagen', true);
+      } finally {
+        wpFileInput.value = '';
+      }
+    });
+
+    previewBtn?.addEventListener('click', () => void openLivePreview());
+    applyBtn?.addEventListener('click', () => void applySelectedTheme());
+
+    pvModeBtn?.addEventListener('click', () => {
+      selectedMode = selectedMode === 'light' ? 'dark' : 'light';
+      renderThemeSelectionUi();
+      void openLivePreview();
+    });
+    pvCloseBtn?.addEventListener('click', () => pvModal?.classList.remove('is-open'));
+    pvModal?.addEventListener('click', (e) => {
+      if (e.target === pvModal) pvModal.classList.remove('is-open');
+    });
+    pvApplyBtn?.addEventListener('click', async () => {
+      await applySelectedTheme();
+      pvModal?.classList.remove('is-open');
+    });
+
+    renderThemeSelectionUi();
+    fetchThemeCatalog()
+      .then((remoteCatalog) => {
+        catalog = remoteCatalog;
+        renderThemeSelectionUi();
+      })
+      .catch(() => {});
+  }
+
+  initAppearanceAndVoicePicker();
+</script>
+
+<style>
+  .avp-root {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+
+  .avp-card {
+    padding: 15px 14px;
+    border-radius: 18px;
+    background: rgba(18, 25, 48, 0.94);
+    border: 1px solid rgba(114, 134, 255, 0.22);
+    color: #f8fafc;
+  }
+
+  .avp-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .avp-title {
+    display: block;
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+  .avp-sub {
+    font-size: 0.76rem;
+    color: #94a3b8;
+    margin-top: 2px;
+    line-height: 1.35;
+  }
+
+  .avp-pill {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(74, 128, 255, 0.16);
+    color: #8eb2ff;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+
+  .avp-voice-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .avp-select {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+    padding: 0 12px;
+    border-radius: 12px;
+    background: #0d1327;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    font-size: 0.85rem;
+  }
+
+  .avp-switches {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .avp-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 11px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    cursor: pointer;
+  }
+
+  .avp-switch-row strong {
+    display: block;
+    font-size: 0.82rem;
+    color: #f8fafc;
+  }
+
+  .avp-switch-row span {
+    display: block;
+    font-size: 0.72rem;
+    color: #94a3b8;
+    line-height: 1.3;
+  }
+
+  .avp-checkbox {
+    width: 20px;
+    height: 20px;
+    accent-color: #3b6ef8;
+    flex-shrink: 0;
+  }
+
+  .avp-swatches-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .avp-swatch-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 4px;
+    border-radius: 13px;
+    border: 1.5px solid transparent;
+    background: rgba(255, 255, 255, 0.03);
+    transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.14s ease;
+  }
+
+  .avp-swatch-btn.is-selected {
+    border-color: #60a5fa;
+    background: rgba(59, 130, 246, 0.16);
+  }
+
+  .avp-swatch-btn:active {
+    transform: scale(0.95);
+  }
+
+  .avp-circle {
+    width: 34px;
+    height: 34px;
+    border-radius: 9999px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.36);
+    display: block;
+  }
+
+  .avp-swatch-name {
+    font-size: 0.67rem;
+    font-weight: 600;
+    color: #e2e8f0;
+    text-align: center;
+    line-height: 1.15;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .avp-theme-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .avp-control-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .avp-control-box[hidden],
+  .avp-single-note[hidden] {
+    display: none;
+  }
+
+  .avp-control-box--col {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .avp-control-lbl {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #cbd5e1;
+  }
+
+  .avp-single-note {
+    font-size: 0.74rem;
+    color: #94a3b8;
+    padding: 0 2px;
+  }
+
+  .avp-mode-pills {
+    display: flex;
+    gap: 6px;
+  }
+
+  .avp-mode-btn {
+    padding: 5px 11px;
+    border-radius: 9px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+  }
+
+  .avp-mode-btn.is-active {
+    background: #3b6ef8;
+    color: #ffffff;
+  }
+
+  .avp-wp-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .avp-mini-link {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #93c5fd;
+  }
+
+  .avp-wp-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  :global(.avp-wp-chip) {
+    padding: 5px 9px;
+    border-radius: 9px;
+    font-size: 0.71rem;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #e2e8f0;
+  }
+
+  :global(.avp-wp-chip.is-active) {
+    background: #e04c4e;
+    border-color: #fda4af;
+    color: #ffffff;
+  }
+
+  .avp-wp-upload {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px dashed rgba(148, 163, 184, 0.45);
+    color: #cbd5e1;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .avp-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .avp-btn-secondary {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f8fafc;
+    font-size: 0.79rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .avp-btn-primary {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #2c6af6, #4952e6);
+    color: #ffffff;
+    font-size: 0.79rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .avp-status {
+    margin-top: 8px;
+    font-size: 0.74rem;
+    color: #93c5fd;
+  }
+
+  .avp-status.is-error {
+    color: #fca5a5;
+  }
+
+  /* Modal Vista Previa */
+  .avp-preview-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 140;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    background: rgba(4, 7, 18, 0.86);
+    backdrop-filter: blur(10px);
+  }
+
+  .avp-preview-modal.is-open {
+    display: flex;
+  }
+
+  .avp-preview-chrome {
+    width: 100%;
+    max-width: 410px;
+    max-height: 92dvh;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 24px;
+    background: #0f162b;
+    border: 1px solid rgba(114, 134, 255, 0.28);
+  }
+
+  .avp-preview-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .avp-preview-topbar strong {
+    display: block;
+    font-size: 0.92rem;
+    color: #ffffff;
+  }
+
+  .avp-preview-topbar span {
+    font-size: 0.72rem;
+    color: #94a3b8;
+  }
+
+  .avp-preview-topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .avp-pv-chip {
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(74, 128, 255, 0.2);
+    color: #bfdbfe;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  .avp-pv-close {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #e2e8f0;
+  }
+
+  .avp-preview-phone {
+    position: relative;
+    height: 520px;
+    max-height: 64dvh;
+    border-radius: 22px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .uax-preview-stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .uax-preview-wallpaper {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background-size: cover;
+    background-position: center;
+    pointer-events: none;
+  }
+
+  .uax-preview-stage .app-shell {
+    min-height: 100%;
+    max-width: 100%;
+    padding-bottom: 0;
+  }
+
+  .uax-preview-stage .app-main {
+    padding: 12px 12px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .uax-preview-stage .app-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 2px;
+  }
+
+  .uax-preview-stage .app-header__user {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .uax-preview-stage .app-header__avatar-wrap {
+    width: 36px;
+    height: 36px;
+    border-radius: 9999px;
+    padding: 2px;
+    background: linear-gradient(135deg, #5d67ff, #3b47cc);
+  }
+
+  .uax-preview-stage .app-header__avatar {
+    width: 100%;
+    height: 100%;
+    border-radius: 9999px;
+    object-fit: cover;
+  }
+
+  .uax-preview-stage .app-header__sub {
+    display: block;
+    font-size: 0.66rem;
+  }
+
+  .uax-preview-stage .app-header__name {
+    font-size: 0.92rem;
+  }
+
+  .uax-preview-stage .app-header__actions {
+    display: flex;
+    gap: 6px;
+  }
+
+  .uax-preview-stage .app-header__icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 9999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.78rem;
+  }
+
+  .uax-preview-stage .next-class-card,
+  .uax-preview-stage .urgent-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 16px;
+    background: #141c33;
+  }
+
+  .uax-preview-stage .next-class-card__icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .uax-preview-stage .next-class-card__info,
+  .uax-preview-stage .urgent-banner__info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .uax-preview-stage .next-class-card__label {
+    display: block;
+    font-size: 0.64rem;
+  }
+
+  .uax-preview-stage .next-class-card__course {
+    font-size: 0.82rem;
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .uax-preview-stage .next-class-card__room,
+  .uax-preview-stage .urgent-banner__btn {
+    padding: 5px 10px;
+    border-radius: 9px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .uax-preview-stage .urgent-banner__badge {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-size: 0.58rem;
+    font-weight: 700;
+  }
+
+  .uax-preview-stage .urgent-banner__due,
+  .uax-preview-stage .urgent-banner__meta {
+    font-size: 0.66rem;
+  }
+
+  .uax-preview-stage .urgent-banner__title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    margin: 2px 0;
+  }
+
+  .uax-preview-stage .pv-task-card {
+    border-radius: 18px;
+    overflow: hidden;
+  }
+
+  .uax-preview-stage .pv-task-media {
+    position: relative;
+    height: 112px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: linear-gradient(135deg, #233a8e, #12182c);
+  }
+
+  .uax-preview-stage .task-card__scrim {
+    position: absolute;
+    inset: 0;
+  }
+
+  .uax-preview-stage .task-card__top-badges,
+  .uax-preview-stage .task-card__overlay-text {
+    position: relative;
+    z-index: 2;
+  }
+
+  .uax-preview-stage .task-card__top-badges {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.64rem;
+    font-weight: 700;
+  }
+
+  .uax-preview-stage .task-card__course-pill {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 0.6rem;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .uax-preview-stage .task-card__title {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  .uax-preview-stage .task-card__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 11px;
+    font-size: 0.7rem;
+  }
+
+  .uax-preview-stage .task-card__cta {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+
+  .uax-preview-stage .activity-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .uax-preview-stage .activity-card__title {
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  .uax-preview-stage .pv-dock-wrap {
+    position: sticky;
+    bottom: 0;
+    z-index: 25;
+    padding: 6px 10px 8px;
+    background: linear-gradient(180deg, transparent 0%, rgba(5, 8, 20, 0.35) 100%);
+  }
+
+  .uax-preview-stage .pv-dock-wrap .bottom-nav.pv-bottom-nav {
+    position: relative !important;
+    bottom: auto !important;
+    left: auto !important;
+    transform: none !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    display: grid;
+    grid-template-columns: 1fr 1fr 56px 1fr 1fr;
+    align-items: center;
+    padding: 6px 8px;
+    border-radius: 22px;
+    background: #101a38;
+  }
+
+  .uax-preview-stage .bottom-nav__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 0.75rem;
+  }
+
+  .uax-preview-stage .bottom-nav__lbl {
+    font-size: 0.58rem;
+  }
+
+  .uax-preview-stage .bottom-nav__center-wrap {
+    display: flex;
+    justify-content: center;
+  }
+
+  .uax-preview-stage .bottom-nav__fab {
+    width: 42px !important;
+    height: 42px !important;
+    margin-top: -12px !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    background: #2c6af6;
+    color: #fff;
+  }
+
+  .avp-preview-foot .avp-btn-primary {
+    width: 100%;
+    padding: 12px;
+    font-size: 0.86rem;
+  }
+</style>

@@ -36,11 +36,19 @@ export interface WelcomeSynthesisResult {
 }
 
 export const VOZ_CATALOG: VoiceOption[] = [
+  { id: 'none', label: 'Sin voz (Desactivado)' },
   { id: 'kumanta', label: 'Kumanta (Recomendada)' },
   { id: 'ultron', label: 'Ultron' },
   { id: 'comic', label: 'Comic' },
   { id: 'rubi', label: 'Rubí' },
 ];
+
+export async function isVoiceFeatureEnabled(explicitVoice?: string): Promise<boolean> {
+  const state = await loadUaxState();
+  if (state.profile.voiceEnabled === false) return false;
+  const candidate = (explicitVoice || state.profile.voice || 'kumanta').trim().toLowerCase();
+  return candidate !== 'none' && candidate !== 'off' && candidate !== 'disabled';
+}
 
 export interface VoicePackManifest {
   voiceId: string;
@@ -387,6 +395,12 @@ export async function generateAndCacheWelcomeVoice(
   voice: string,
   onAttempt?: (attempt: number, maxAttempts: number, statusText: string) => void
 ): Promise<WelcomeSynthesisResult> {
+  if (!(await isVoiceFeatureEnabled(voice))) {
+    return {
+      ok: true,
+      attemptsUsed: 0,
+    };
+  }
   const message = buildWelcomeMessage(firstName);
   let attemptsUsed = 0;
 
@@ -420,6 +434,7 @@ export async function generateAndCacheWelcomeVoice(
 }
 
 export async function playCachedWelcomeVoice(): Promise<boolean> {
+  if (!(await isVoiceFeatureEnabled())) return false;
   const base64 = await loadWelcomeAudioBase64();
   if (base64) {
     return playBase64Audio(base64);
@@ -428,6 +443,7 @@ export async function playCachedWelcomeVoice(): Promise<boolean> {
 }
 
 export async function speakSpanish(text: string, preferredVoice?: string): Promise<boolean> {
+  if (!(await isVoiceFeatureEnabled(preferredVoice))) return false;
   const state = await loadUaxState();
   const voice = preferredVoice || state.profile.voice || 'kumanta';
 
@@ -466,6 +482,7 @@ export async function syncVoicePackOffline(
   options?: { force?: boolean }
 ): Promise<VoicePackManifest | null> {
   if (!(await isAuthenticated())) return null;
+  if (!(await isVoiceFeatureEnabled(preferredVoice))) return null;
   const state = await loadUaxState();
   const voiceId = preferredVoice || state.profile.voice || 'kumanta';
 
@@ -631,6 +648,7 @@ export async function playNextClassFromPack(
       },
   legacyFallbackText?: string
 ): Promise<boolean> {
+  if (!(await isVoiceFeatureEnabled())) return false;
   const opts =
     typeof input === 'string'
       ? { courseName: input, fallbackText: legacyFallbackText }
@@ -695,6 +713,7 @@ export async function playNextClassFromPack(
 }
 
 export async function speakMyCoursesFromPack(): Promise<boolean> {
+  if (!(await isVoiceFeatureEnabled())) return false;
   try {
     let manifest = await getVoicePackManifest();
     if (!manifest) {

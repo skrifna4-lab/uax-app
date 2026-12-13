@@ -170,7 +170,7 @@ if ($LocalOnly) {
 }
 
 $publishEndpoint = "$ServerUrl/api/v1/releases/publish"
-$changelogJoined = ($changelogItems -join '; ')
+$changelogJoined = ($changelogItems -join "`n")
 $notifyStr = if ($NotifyUsers.Trim().ToLower() -in @('true', '1', 's', 'si', 'y', 'yes', '$true')) { 'true' } else { 'false' }
 
 # Subir APK tambien al CDN publico (GitHub Releases skrifna4-lab/uax-releases) si gh + GH_TOKEN estan disponibles
@@ -187,20 +187,28 @@ if ($ghToken -and $ghBin) {
     $tmpCdnApk = Join-Path $env:TEMP $assetName
     [System.IO.File]::Copy($apkSrc, $tmpCdnApk, $true)
     Write-Host "Subiendo $assetName a GitHub Releases CDN ($cdnRepo)..." -ForegroundColor Cyan
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     & $ghBin release view $tagName --repo $cdnRepo 2>$null | Out-Null
-    if ($LASTEXITCODE -eq 0) {
-      & $ghBin release upload $tagName $tmpCdnApk --repo $cdnRepo --clobber | Out-Null
+    $releaseExists = ($LASTEXITCODE -eq 0)
+    if ($releaseExists) {
+      & $ghBin release upload $tagName $tmpCdnApk --repo $cdnRepo --clobber 2>&1 | Out-Null
     } else {
       $notesMd = ($changelogItems | ForEach-Object { "- $_" }) -join "`n"
-      & $ghBin release create $tagName $tmpCdnApk --repo $cdnRepo --title "UAX $tagName (Build $VersionCode)" --notes $notesMd | Out-Null
+      & $ghBin release create $tagName $tmpCdnApk --repo $cdnRepo --title "UAX $tagName (Build $VersionCode)" --notes $notesMd 2>&1 | Out-Null
     }
-    if ($LASTEXITCODE -eq 0) {
+    $ghExit = $LASTEXITCODE
+    $ErrorActionPreference = $prevEap
+    if ($ghExit -eq 0) {
       $cdnUrl = "https://github.com/$cdnRepo/releases/download/$tagName/$assetName"
       Write-Host "CDN listo: $cdnUrl" -ForegroundColor DarkGreen
+    } else {
+      Write-Host "Aviso: gh exited with code $ghExit al subir CDN." -ForegroundColor Yellow
     }
     Remove-Item -LiteralPath $tmpCdnApk -Force -ErrorAction SilentlyContinue
   } catch {
-    Write-Host "Aviso: no se pudo subir a GitHub Releases CDN, se usara subida directa al backend." -ForegroundColor Yellow
+    $ErrorActionPreference = 'Stop'
+    Write-Host "Aviso: no se pudo subir a GitHub Releases CDN ($($_.Exception.Message)), se usara subida directa al backend." -ForegroundColor Yellow
   }
 }
 

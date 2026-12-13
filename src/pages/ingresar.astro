@@ -54,6 +54,11 @@ import { routePath } from '../lib/routes';
 
         <p id="uax-quick-err" class="ingresar-err" hidden></p>
 
+        <label class="ingresar-prefs-opt">
+          <input type="checkbox" id="uax-quick-customize" />
+          <span>Elegir voz, alarmas sin voz y estilo visual al entrar</span>
+        </label>
+
         <button type="submit" id="uax-quick-submit" class="ingresar-submit">
           Ingresar <span>→</span>
         </button>
@@ -79,6 +84,13 @@ import { routePath } from '../lib/routes';
   const toggleBtn = document.getElementById('uax-quick-toggle');
   const errEl = document.getElementById('uax-quick-err');
   const submitBtn = document.getElementById('uax-quick-submit') as HTMLButtonElement | null;
+  const customizeCheck = document.getElementById('uax-quick-customize') as HTMLInputElement | null;
+
+  void loadUaxState().then((s) => {
+    if (customizeCheck && !s.profileDone) {
+      customizeCheck.checked = true;
+    }
+  });
 
   try {
     const savedCode = window.localStorage.getItem('uax_quick_login_code');
@@ -138,9 +150,10 @@ import { routePath } from '../lib/routes';
       }
 
       const prev = await loadUaxState();
+      const wantsCustomize = Boolean(customizeCheck?.checked);
       await saveUaxState({
         onboardingDone: true,
-        profileDone: true,
+        profileDone: wantsCustomize ? prev.profileDone : true,
         connections: {
           erp: prev.connections.erp,
           moodle: prev.connections.moodle,
@@ -148,8 +161,10 @@ import { routePath } from '../lib/routes';
         profile: prev.profile,
       });
 
-      void syncVoicePackOffline();
-      window.location.href = routePath('/panel');
+      if (prev.profile.voiceEnabled !== false && prev.profile.voice !== 'none') {
+        void syncVoicePackOffline();
+      }
+      window.location.href = routePath(wantsCustomize ? '/perfil' : '/panel');
     } catch (err) {
       if (submitBtn) {
         submitBtn.disabled = false;
@@ -301,6 +316,27 @@ import { routePath } from '../lib/routes';
 
   .ingresar-err[hidden] {
     display: none;
+  }
+
+  .ingresar-prefs-opt {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #f4f7fd;
+    border: 1px solid #dbe4f5;
+    color: #1e3168;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .ingresar-prefs-opt input {
+    width: 18px;
+    height: 18px;
+    accent-color: #233a8e;
+    flex-shrink: 0;
   }
 
   .ingresar-submit {

@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import AppHeader from '../components/AppHeader.astro';
 import ModuleBanner from '../components/ModuleBanner.astro';
+import AppearanceAndVoicePicker from '../components/AppearanceAndVoicePicker.astro';
 import { APP_VERSION } from '../lib/updater';
 import { routePath } from '../lib/routes';
 ---
@@ -281,6 +282,9 @@ import { routePath } from '../lib/routes';
       <a href={routePath('/perfil')} class="cfg-upd-link">Cambiar voz ›</a>
     </div>
   </section>
+
+  <!-- Apariencia (Temas descargables) y Control de Voz / Solo Texto -->
+  <AppearanceAndVoicePicker context="config" />
 
   <div class="cfg-grid">
     <a href={routePath('/notas')} class="cfg-tile">
