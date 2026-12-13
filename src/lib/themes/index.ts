@@ -48,6 +48,17 @@ export const THEME_ACTIVE_CSS_KEY = 'uax_active_theme_css_v1';
 export const THEME_ACTIVE_VERSION_KEY = 'uax_theme_css_version_v1';
 export const THEME_WALLPAPER_KEY = 'uax_theme_wallpaper_v1';
 export const THEME_ADAPTIVE_PALETTE_KEY = 'uax_theme_adaptive_palette_v1';
+export const THEME_GLASS_TUNING_KEY = 'uax_theme_glass_tuning_v1';
+
+export interface GlassTuning {
+  blurPx: number;
+  opacityPct: number;
+}
+
+export const DEFAULT_GLASS_TUNING: GlassTuning = {
+  blurPx: 4,
+  opacityPct: 100,
+};
 
 const DEFAULT_TETO_WALLPAPER =
   'https://i.pinimg.com/736x/63/29/2c/63292c855c2395d8738fc117a79b897e.jpg';
@@ -96,7 +107,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: null,
     wallpaperPresets: [],
     cssUrl: '/api/v1/themes/v1-manga-teto.css',
-    version: '2.2',
+    version: '2.3',
   },
   {
     id: 'v2-teto-editorial',
@@ -109,7 +120,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: null,
     wallpaperPresets: [],
     cssUrl: '/api/v1/themes/v2-teto-editorial.css',
-    version: '2.2',
+    version: '2.3',
   },
   {
     id: 'v3-glass-teto',
@@ -122,7 +133,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: DEFAULT_TETO_WALLPAPER,
     wallpaperPresets: DEFAULT_GLASS_PRESETS,
     cssUrl: '/api/v1/themes/v3-glass-teto.css',
-    version: '2.2',
+    version: '2.3',
   },
   {
     id: 'v4-liquid-glass-teto',
@@ -135,7 +146,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: DEFAULT_TETO_WALLPAPER,
     wallpaperPresets: DEFAULT_GLASS_PRESETS,
     cssUrl: '/api/v1/themes/v4-liquid-glass-teto.css',
-    version: '2.2',
+    version: '2.3',
   },
   {
     id: 'v5-linear-vercel',
@@ -148,7 +159,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: null,
     wallpaperPresets: [],
     cssUrl: '/api/v1/themes/v5-linear-vercel.css',
-    version: '2.2',
+    version: '2.3',
   },
   {
     id: 'v6-bento-modular',
@@ -161,7 +172,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: null,
     wallpaperPresets: [],
     cssUrl: '/api/v1/themes/v6-bento-modular.css',
-    version: '2.2',
+    version: '2.3',
   },
   {
     id: 'v7-midnight-gold',
@@ -174,7 +185,7 @@ export const BUILTIN_THEME_CATALOG: ThemeDescriptor[] = [
     defaultWallpaperUrl: null,
     wallpaperPresets: [],
     cssUrl: '/api/v1/themes/v7-midnight-gold.css',
-    version: '2.2',
+    version: '2.3',
   },
 ];
 
@@ -290,7 +301,9 @@ export async function loadThemePrefs(): Promise<ThemePrefs> {
 
 function readSyncAdaptivePalette(expectedSourceKey: string): AdaptiveGlassPalette | null {
   try {
-    const raw = window.localStorage.getItem(THEME_ADAPTIVE_PALETTE_KEY);
+    const raw =
+      window.localStorage.getItem(THEME_ADAPTIVE_PALETTE_KEY) ||
+      window.localStorage.getItem(`CapacitorStorage.${THEME_ADAPTIVE_PALETTE_KEY}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as AdaptiveGlassPalette;
     if (parsed && parsed.accentRgb && parsed.sourceKey === expectedSourceKey) {
@@ -300,12 +313,75 @@ function readSyncAdaptivePalette(expectedSourceKey: string): AdaptiveGlassPalett
   return null;
 }
 
+export function applyGlassTuningToHost(
+  host: HTMLElement | null,
+  tuning: GlassTuning | null
+): void {
+  if (!host) return;
+  if (!tuning) {
+    host.style.removeProperty('--uax-glass-blur-px');
+    host.style.removeProperty('--uax-glass-alpha-scale');
+    return;
+  }
+  const blurPx = Math.max(0, Math.min(16, Number(tuning.blurPx ?? 4)));
+  const opacityPct = Math.max(20, Math.min(100, Number(tuning.opacityPct ?? 100)));
+  host.style.setProperty('--uax-glass-blur-px', `${blurPx}px`);
+  host.style.setProperty('--uax-glass-alpha-scale', (opacityPct / 100).toFixed(2));
+}
+
+function readSyncGlassTuning(): GlassTuning {
+  try {
+    const raw =
+      window.localStorage.getItem(THEME_GLASS_TUNING_KEY) ||
+      window.localStorage.getItem(`CapacitorStorage.${THEME_GLASS_TUNING_KEY}`);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<GlassTuning>;
+      return {
+        blurPx: Number.isFinite(Number(parsed.blurPx)) ? Number(parsed.blurPx) : DEFAULT_GLASS_TUNING.blurPx,
+        opacityPct: Number.isFinite(Number(parsed.opacityPct))
+          ? Number(parsed.opacityPct)
+          : DEFAULT_GLASS_TUNING.opacityPct,
+      };
+    }
+  } catch {}
+  return { ...DEFAULT_GLASS_TUNING };
+}
+
+export async function loadGlassTuning(): Promise<GlassTuning> {
+  const raw = await readPref(THEME_GLASS_TUNING_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as Partial<GlassTuning>;
+      return {
+        blurPx: Number.isFinite(Number(parsed.blurPx)) ? Number(parsed.blurPx) : DEFAULT_GLASS_TUNING.blurPx,
+        opacityPct: Number.isFinite(Number(parsed.opacityPct))
+          ? Number(parsed.opacityPct)
+          : DEFAULT_GLASS_TUNING.opacityPct,
+      };
+    } catch {}
+  }
+  return { ...DEFAULT_GLASS_TUNING };
+}
+
+export async function saveGlassTuning(tuning: GlassTuning): Promise<GlassTuning> {
+  const clean: GlassTuning = {
+    blurPx: Math.max(0, Math.min(16, Number(tuning.blurPx))),
+    opacityPct: Math.max(20, Math.min(100, Number(tuning.opacityPct))),
+  };
+  await writePref(THEME_GLASS_TUNING_KEY, JSON.stringify(clean));
+  if (typeof document !== 'undefined') {
+    applyGlassTuningToHost(document.documentElement, clean);
+  }
+  return clean;
+}
+
 export function injectThemeIntoDom(opts: {
   themeId: string;
   mode: ThemeMode;
   cssText: string;
   wallpaperValue?: string;
   adaptivePalette?: AdaptiveGlassPalette | null;
+  glassTuning?: GlassTuning | null;
   targetEl?: HTMLElement | null;
   styleTagId?: string;
 }): void {
@@ -335,6 +411,7 @@ export function injectThemeIntoDom(opts: {
   const wp = (opts.wallpaperValue || '').trim();
   const expectedSourceKey = wp || 'default-teto';
   if (meta.supportsWallpaper) {
+    applyGlassTuningToHost(host, opts.glassTuning ?? readSyncGlassTuning());
     if (wp) {
       host.style.setProperty('--uax-wallpaper-url', wp);
     } else {
@@ -361,6 +438,7 @@ export function injectThemeIntoDom(opts: {
   } else {
     host.style.removeProperty('--uax-wallpaper-url');
     applyAdaptivePaletteToHost(host, null);
+    applyGlassTuningToHost(host, null);
   }
 }
 

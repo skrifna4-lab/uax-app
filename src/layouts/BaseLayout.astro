@@ -2,6 +2,7 @@
 import '../styles/tokens.css';
 import '../styles/global.css';
 import BottomNav from '../components/BottomNav.astro';
+import UpdateModal from '../components/UpdateModal.astro';
 
 interface Props {
   title: string;
@@ -37,18 +38,44 @@ const themeColor = theme === 'light' ? '#ffffff' : theme === 'navy' ? '#132d72' 
     />
     <script is:inline>
       try {
-        var tp = localStorage.getItem('uax_theme_prefs_v1');
-        var tcss = localStorage.getItem('uax_active_theme_css_v1');
-        var twp = localStorage.getItem('uax_theme_wallpaper_v1');
-        if (tp) {
-          var parsed = JSON.parse(tp);
-          if (parsed && parsed.themeId && parsed.themeId !== 'default') {
-            document.documentElement.setAttribute('data-uax-theme', parsed.themeId);
-            if (parsed.mode) document.documentElement.setAttribute('data-uax-mode', parsed.mode);
-          }
+        var readSync = function (k) {
+          return localStorage.getItem(k) || localStorage.getItem('CapacitorStorage.' + k);
+        };
+        var tp = readSync('uax_theme_prefs_v1');
+        var tcss = readSync('uax_active_theme_css_v1');
+        var twp = readSync('uax_theme_wallpaper_v1');
+        var tpal = readSync('uax_theme_adaptive_palette_v1');
+        var ttune = readSync('uax_theme_glass_tuning_v1');
+        var rootStyle = document.documentElement.style;
+        var parsed = tp ? JSON.parse(tp) : null;
+        if (parsed && parsed.themeId && parsed.themeId !== 'default') {
+          document.documentElement.setAttribute('data-uax-theme', parsed.themeId);
+          if (parsed.mode) document.documentElement.setAttribute('data-uax-mode', parsed.mode);
         }
         if (twp) {
-          document.documentElement.style.setProperty('--uax-wallpaper-url', twp);
+          rootStyle.setProperty('--uax-wallpaper-url', twp);
+        }
+        if (tpal && parsed && (parsed.themeId === 'v3-glass-teto' || parsed.themeId === 'v4-liquid-glass-teto')) {
+          var p = JSON.parse(tpal);
+          if (p && p.accentRgb) {
+            rootStyle.setProperty('--uax-dyn-accent-rgb', p.accentRgb);
+            rootStyle.setProperty('--uax-dyn-accent-light-rgb', p.accentLightRgb);
+            rootStyle.setProperty('--uax-dyn-accent-deep-rgb', p.accentDeepRgb);
+            rootStyle.setProperty('--uax-dyn-ambient-rgb', p.ambientRgb);
+            rootStyle.setProperty('--uax-dyn-ambient-deep-rgb', p.ambientDeepRgb);
+            rootStyle.setProperty('--uax-dyn-accent-ink', p.accentInk);
+            rootStyle.setProperty('--uax-dyn-accent-ink-light', p.accentInkLight);
+            rootStyle.setProperty('--uax-dyn-btn-ink', p.btnInk);
+            rootStyle.setProperty('--uax-dyn-btn-border', p.btnBorder);
+            rootStyle.setProperty('--uax-dyn-fab-rim', p.fabRim);
+          }
+        }
+        if (ttune && parsed && (parsed.themeId === 'v3-glass-teto' || parsed.themeId === 'v4-liquid-glass-teto')) {
+          var g = JSON.parse(ttune);
+          if (g) {
+            if (typeof g.blurPx === 'number') rootStyle.setProperty('--uax-glass-blur-px', g.blurPx + 'px');
+            if (typeof g.opacityPct === 'number') rootStyle.setProperty('--uax-glass-alpha-scale', (g.opacityPct / 100).toFixed(2));
+          }
         }
         if (tcss) {
           var st = document.createElement('style');
@@ -85,6 +112,8 @@ const themeColor = theme === 'light' ? '#ffffff' : theme === 'navy' ? '#132d72' 
     </div>
 
     <div id="uax-toast" class="uax-toast" role="status" aria-live="polite"></div>
+
+    <UpdateModal />
 
     <script>
       import { routePath } from '../lib/routes';

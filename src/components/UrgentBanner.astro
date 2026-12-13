@@ -153,7 +153,10 @@ import { URGENT_TASK } from '../lib/api';
       }
       if (titleEl) titleEl.textContent = top.title;
       if (courseEl) courseEl.textContent = top.course;
-      if (formatEl) formatEl.textContent = `${top.delivery_label || 'No entregado'} · PDF (Moodle)`;
+      if (formatEl) {
+        const dl = (top.delivery_label || 'No entregado').trim();
+        formatEl.textContent = /(pdf|moodle)/i.test(dl) ? dl : `${dl} · PDF (Moodle)`;
+      }
       if (label) label.textContent = 'Entrega rápida';
       btn?.classList.remove('is-done');
     };
@@ -385,9 +388,15 @@ import { URGENT_TASK } from '../lib/api';
   .urgent-banner__meta {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 5px;
-    font-size: 0.72rem;
-    color: #7d89a8;
+    margin-top: 3px;
+    font-size: 0.74rem;
+    color: #9ba7c2;
+  }
+
+  #uax-urgent-course {
+    white-space: nowrap;
   }
 
   .urgent-banner__format {

@@ -98,22 +98,6 @@ import { routePath } from '../lib/routes';
     </div>
   </div>
 
-  <!-- Modal de Auto-Actualización al iniciar Home -->
-  <div id="uax-update-modal" class="uax-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="uax-upd-modal-title">
-    <div class="uax-sheet">
-      <div class="task-sheet__head">
-        <span class="task-sheet__course" style="background:#10b981;color:#052e1e;">ACTUALIZACIÓN DISPONIBLE</span>
-        <button type="button" id="uax-upd-modal-close" aria-label="Cerrar">✕</button>
-      </div>
-      <h3 id="uax-upd-modal-title" class="task-sheet__title">Nueva versión de UAX lista</h3>
-      <p id="uax-upd-modal-desc" class="task-sheet__desc"></p>
-      <ul id="uax-upd-modal-log" class="upd-modal-log"></ul>
-      <div class="task-sheet__actions">
-        <a id="uax-upd-modal-go" href={routePath('/actualizar')} class="task-sheet__btn">Actualizar ahora →</a>
-        <button type="button" id="uax-upd-modal-later" class="task-sheet__btn task-sheet__btn--ghost">Más tarde</button>
-      </div>
-    </div>
-  </div>
 </BaseLayout>
 
 <script>
@@ -437,48 +421,19 @@ import { routePath } from '../lib/routes';
       playCachedWelcomeVoice();
     }
 
-    getAutoCheckEnabled().then(async (enabled) => {
-      if (!enabled) return;
-      const res = await checkForUpdate();
-      if (res.hasUpdate && res.remote) {
+    window.addEventListener('uax:update-available', (ev: Event) => {
+      const res = (ev as CustomEvent<{ remote?: { version?: string } }>).detail;
+      if (res?.remote?.version) {
         const banner = document.getElementById('uax-update-banner');
         const text = document.getElementById('uax-update-banner-text');
         if (text) text.textContent = `Nueva versión v${res.remote.version} lista`;
         if (banner) banner.hidden = false;
-
-        try {
-          const dismissedVer = sessionStorage.getItem('uax_dismissed_update_v');
-          if (dismissedVer !== res.remote.version) {
-            const updModal = document.getElementById('uax-update-modal');
-            const updTitle = document.getElementById('uax-upd-modal-title');
-            const updDesc = document.getElementById('uax-upd-modal-desc');
-            const updLog = document.getElementById('uax-upd-modal-log');
-            if (updTitle) updTitle.textContent = `Actualización v${res.remote.version} disponible`;
-            if (updDesc) {
-              updDesc.textContent = `Tu versión actual es v${res.installed.versionName}. Actualiza para recibir las mejoras más recientes.`;
-            }
-            if (updLog) {
-              updLog.innerHTML = '';
-              for (const line of (res.remote.changelog || []).slice(0, 4)) {
-                const li = document.createElement('li');
-                li.textContent = line;
-                updLog.appendChild(li);
-              }
-            }
-            const closeUpd = () => {
-              updModal?.classList.remove('is-open');
-              try {
-                sessionStorage.setItem('uax_dismissed_update_v', res.remote!.version);
-              } catch {}
-            };
-            document.getElementById('uax-upd-modal-close')?.addEventListener('click', closeUpd);
-            document.getElementById('uax-upd-modal-later')?.addEventListener('click', closeUpd);
-            updModal?.classList.add('is-open');
-          }
-        } catch {
-          // Ignorar
-        }
       }
+    });
+
+    document.getElementById('uax-update-banner')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      window.dispatchEvent(new CustomEvent('uax:open-update-modal'));
     });
 
     const state = await loadUaxState();

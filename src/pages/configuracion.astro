@@ -1,7 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import AppHeader from '../components/AppHeader.astro';
-import ModuleBanner from '../components/ModuleBanner.astro';
 import AppearanceAndVoicePicker from '../components/AppearanceAndVoicePicker.astro';
 import { APP_VERSION } from '../lib/updater';
 import { routePath } from '../lib/routes';
@@ -9,323 +8,507 @@ import { routePath } from '../lib/routes';
 
 <BaseLayout title="Configuración" theme="dark" showBottomNav={true}>
   <AppHeader />
-  <ModuleBanner title="Perfil y Módulos" subtitle="Accesos rápidos, cuentas y configuración personal" badge="Cuenta UAX" />
 
-  <!-- Sección destacada: Autoactualización -->
-  <section class="cfg-update-card" aria-label="Actualizar aplicación">
-    <div class="cfg-update-card__info">
-      <div class="cfg-update-card__title-row">
-        <strong>Actualizar aplicación</strong>
-        <span class="cfg-version-pill" id="uax-cfg-version">v{APP_VERSION}</span>
-      </div>
-      <p id="uax-cfg-upd-sub">Autoactualizador conectado a uax.skrifna.uk</p>
+  <div class="cfg-page-head">
+    <div>
+      <h1 class="cfg-page-title">Configuración</h1>
+      <p class="cfg-page-sub">Organizado por categorías · Toca para abrir</p>
     </div>
-    <div class="cfg-update-card__actions">
-      <button type="button" id="uax-cfg-quick-update" class="cfg-upd-btn">Buscar ahora</button>
-      <a href={routePath('/actualizar')} class="cfg-upd-link">Abrir sección ›</a>
-    </div>
-  </section>
+    <span class="cfg-version-pill" id="uax-cfg-version">v{APP_VERSION}</span>
+  </div>
 
-  <!-- Sección destacada: Servidor Backend UAX -->
-  <section class="cfg-moodle-card" aria-label="Servidor Backend UAX">
-    <div class="cfg-moodle-card__head">
+  <!-- Tarjeta Resumen de Cuenta -->
+  <section class="cfg-account-card" aria-label="Resumen de cuenta UAX">
+    <div class="cfg-account-top">
       <div>
-        <strong>Servidor Backend UAX</strong>
-        <p id="uax-cfg-api-sub">Verificando conexión con backend...</p>
+        <span class="cfg-account-kicker" id="uax-cfg-acc-kicker">CUENTA UAX · Sincronizando...</span>
+        <strong class="cfg-account-name" id="uax-cfg-acc-name">Estudiante UAC</strong>
       </div>
-      <span class="cfg-moodle-pill" id="uax-cfg-api-pill">Probando...</span>
+      <a href={routePath('/perfil')} class="cfg-account-edit">✎ Editar</a>
     </div>
-
-    <div class="cfg-moodle-cookie-row">
-      <input
-        id="uax-cfg-api-url"
-        type="url"
-        value="https://uax.skrifna.uk"
-        placeholder="https://uax.skrifna.uk"
-      />
-      <button type="button" id="uax-cfg-api-save">Guardar</button>
-    </div>
-
-    <p class="cfg-moodle-meta" id="uax-cfg-api-auth">Cuenta: comprobando sesión...</p>
-
-    <div class="cfg-moodle-actions">
-      <button type="button" id="uax-cfg-api-sync" class="cfg-moodle-btn">Sincronizar ahora</button>
-      <button type="button" id="uax-cfg-api-ping" class="cfg-moodle-btn">Ping de Vida Aula</button>
-      <button type="button" id="uax-cfg-api-logout" class="cfg-moodle-btn cfg-moodle-btn--danger">
-        Cerrar sesión
-      </button>
+    <div class="cfg-account-chips">
+      <span class="cfg-moodle-pill" id="uax-cfg-chip-backend">Backend...</span>
+      <span class="cfg-moodle-pill" id="uax-cfg-chip-mcp">MCP...</span>
+      <span class="cfg-moodle-pill" id="uax-cfg-chip-uac">Moodle & ERP...</span>
     </div>
   </section>
 
-  <!-- Conexión MCP Personal (Asistente IA Externo) -->
-  <section class="cfg-moodle-card" aria-label="Conexión MCP Personal">
-    <div class="cfg-moodle-card__head">
-      <div>
-        <strong>Conexión MCP Personal (IA)</strong>
-        <p id="uax-cfg-mcp-sub">Conecta Claude, Antigravity o Cursor a tus cursos, perfil, tareas y entregas</p>
+  <!-- 4 Accesos Rápidos -->
+  <div class="cfg-quick-grid" aria-label="Módulos rápidos">
+    <a href={routePath('/notas')} class="cfg-quick-tile">
+      <div class="cfg-quick-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="18" y1="20" x2="18" y2="10" />
+          <line x1="12" y1="20" x2="12" y2="4" />
+          <line x1="6" y1="20" x2="6" y2="14" />
+        </svg>
       </div>
-      <span class="cfg-moodle-pill" id="uax-cfg-mcp-pill">Sin crear</span>
-    </div>
-
-    <div id="uax-cfg-mcp-empty" class="cfg-moodle-empty">
-      <button type="button" id="uax-cfg-mcp-create" class="cfg-upd-btn cfg-moodle-connect">
-        Crear conexión MCP
-      </button>
-    </div>
-
-    <div id="uax-cfg-mcp-details" class="cfg-moodle-details" hidden>
-      <label class="cfg-moodle-label" for="uax-cfg-mcp-url">Endpoint MCP (/mcp/&lt;usuario&gt;/&lt;token_mcp&gt;)</label>
-      <div class="cfg-moodle-cookie-row">
-        <input
-          id="uax-cfg-mcp-url"
-          type="password"
-          readonly
-          value=""
-          placeholder="Sin conexión activa"
-        />
-        <button type="button" id="uax-cfg-mcp-toggle">Mostrar</button>
-        <button type="button" id="uax-cfg-mcp-copy">Copiar URL</button>
-      </div>
-
-      <p class="cfg-moodle-meta" id="uax-cfg-mcp-meta">9 herramientas activas · Listo para usar</p>
-
-      <details class="cfg-moodle-trace">
-        <summary>Configuración JSON para clientes MCP</summary>
-        <button type="button" id="uax-cfg-mcp-copy-json" class="cfg-cookie-all-btn">
-          Copiar configuración JSON
-        </button>
-        <pre id="uax-cfg-mcp-json" class="cfg-mcp-pre"></pre>
-      </details>
-
-      <div class="cfg-moodle-actions">
-        <button type="button" id="uax-cfg-mcp-rotate" class="cfg-moodle-btn">Regenerar token</button>
-        <button type="button" id="uax-cfg-mcp-revoke" class="cfg-moodle-btn cfg-moodle-btn--danger">
-          Revocar
-        </button>
-      </div>
-    </div>
-  </section>
-
-  <!-- Alertas Push FCM con Voz Automática -->
-  <section class="cfg-moodle-card" aria-label="Alertas Push FCM con Voz">
-    <div class="cfg-moodle-card__head">
-      <div>
-        <strong>Alertas Push con Voz (FCM)</strong>
-        <p id="uax-cfg-push-sub">Avisos automáticos cuando se habilitan o vencen tus tareas</p>
-      </div>
-      <span class="cfg-moodle-pill" id="uax-cfg-push-pill">Comprobando...</span>
-    </div>
-
-    <p class="cfg-moodle-meta" id="uax-cfg-push-meta">
-      Dispositivos activos: — · Historial reciente: —
-    </p>
-
-    <div class="cfg-moodle-actions">
-      <button type="button" id="uax-cfg-push-register" class="cfg-moodle-btn">Registrar este dispositivo</button>
-      <button type="button" id="uax-cfg-push-test" class="cfg-moodle-btn">Probar aviso con voz</button>
-    </div>
-  </section>
-
-  <!-- Sesión Moodle UAC capturada (solo visualización y almacenamiento, sin scraping) -->
-  <section class="cfg-moodle-card" aria-label="Sesión Aula Virtual Moodle UAC">
-    <div class="cfg-moodle-card__head">
-      <div>
-        <strong>Aula Virtual (Moodle UAC)</strong>
-        <p id="uax-cfg-moodle-user">Sin sesión vinculada todavía</p>
-      </div>
-      <span class="cfg-moodle-pill" id="uax-cfg-moodle-pill">Sin vincular</span>
-    </div>
-
-    <div id="uax-cfg-moodle-details" class="cfg-moodle-details" hidden>
-      <label class="cfg-moodle-label" for="uax-cfg-cookie-input">Cookie MoodleSessionAVPregrado</label>
-      <div class="cfg-moodle-cookie-row">
-        <input
-          id="uax-cfg-cookie-input"
-          type="password"
-          readonly
-          value=""
-          placeholder="Sin valor visible"
-        />
-        <button type="button" id="uax-cfg-cookie-toggle">Mostrar</button>
-        <button type="button" id="uax-cfg-cookie-copy">Copiar</button>
-      </div>
-
-      <p class="cfg-moodle-meta" id="uax-cfg-moodle-meta"></p>
-
-      <details class="cfg-moodle-trace">
-        <summary>Todas las cookies guardadas (<span id="uax-cfg-moodle-cookies-count">0</span>)</summary>
-        <button type="button" id="uax-cfg-moodle-copy-all" class="cfg-cookie-all-btn">
-          Copiar header Cookie completo
-        </button>
-        <ul id="uax-cfg-moodle-cookies-list" class="cfg-cookie-list"></ul>
-      </details>
-
-      <details class="cfg-moodle-trace">
-        <summary>Ver redirecciones supervisadas (<span id="uax-cfg-trace-count">0</span>)</summary>
-        <ul id="uax-cfg-trace-list"></ul>
-      </details>
-
-      <div class="cfg-moodle-actions">
-        <a href={routePath('/login')} class="cfg-moodle-btn">Re-vincular Moodle</a>
-        <button type="button" id="uax-cfg-cookie-clear" class="cfg-moodle-btn cfg-moodle-btn--danger">Borrar cookie</button>
-      </div>
-    </div>
-
-    <div id="uax-cfg-moodle-empty" class="cfg-moodle-empty">
-      <a href={routePath('/login')} class="cfg-upd-btn cfg-moodle-connect">Conectar Moodle UAC ahora</a>
-    </div>
-  </section>
-
-  <!-- Sesión ERP UAC capturada (solo visualización y almacenamiento) -->
-  <section class="cfg-moodle-card" aria-label="Sesión ERP University Erp UAC">
-    <div class="cfg-moodle-card__head">
-      <div>
-        <strong>ERP University (Erp UAC)</strong>
-        <p id="uax-cfg-erp-user">Sin sesión vinculada todavía</p>
-      </div>
-      <span class="cfg-moodle-pill" id="uax-cfg-erp-pill">Sin vincular</span>
-    </div>
-
-    <div id="uax-cfg-erp-details" class="cfg-moodle-details" hidden>
-      <label class="cfg-moodle-label" for="uax-cfg-erp-cookie-input">Cookie de sesión (PHPSESSID / ERP)</label>
-      <div class="cfg-moodle-cookie-row">
-        <input
-          id="uax-cfg-erp-cookie-input"
-          type="password"
-          readonly
-          value=""
-          placeholder="Sin valor visible"
-        />
-        <button type="button" id="uax-cfg-erp-cookie-toggle">Mostrar</button>
-        <button type="button" id="uax-cfg-erp-cookie-copy">Copiar</button>
-      </div>
-
-      <p class="cfg-moodle-meta" id="uax-cfg-erp-meta"></p>
-
-      <details class="cfg-moodle-trace">
-        <summary>Todas las cookies guardadas (<span id="uax-cfg-erp-cookies-count">0</span>)</summary>
-        <button type="button" id="uax-cfg-erp-copy-all" class="cfg-cookie-all-btn">
-          Copiar header Cookie completo
-        </button>
-        <ul id="uax-cfg-erp-cookies-list" class="cfg-cookie-list"></ul>
-      </details>
-
-      <details class="cfg-moodle-trace">
-        <summary>Ver redirecciones supervisadas (<span id="uax-cfg-erp-trace-count">0</span>)</summary>
-        <ul id="uax-cfg-erp-trace-list"></ul>
-      </details>
-
-      <div class="cfg-moodle-actions">
-        <a href={routePath('/login')} class="cfg-moodle-btn">Re-vincular ERP</a>
-        <button type="button" id="uax-cfg-erp-cookie-clear" class="cfg-moodle-btn cfg-moodle-btn--danger">Borrar cookie</button>
-      </div>
-    </div>
-
-    <div id="uax-cfg-erp-empty" class="cfg-moodle-empty">
-      <a href={routePath('/login')} class="cfg-upd-btn cfg-moodle-connect">Conectar Erp UAC ahora</a>
-    </div>
-  </section>
-
-  <!-- Base de datos local IndexedDB (UAX_CacheDB) -->
-  <section class="cfg-moodle-card" aria-label="Base de datos local IndexedDB">
-    <div class="cfg-moodle-card__head">
-      <div>
-        <strong>Base de datos local (IndexedDB)</strong>
-        <p id="uax-cfg-db-sub">Calculando cuota de almacenamiento...</p>
-      </div>
-      <span class="cfg-moodle-pill" id="uax-cfg-db-pill">Iniciando...</span>
-    </div>
-
-    <div class="cfg-db-bar" aria-hidden="true">
-      <div class="cfg-db-bar__fill" id="uax-cfg-db-bar" style="width: 0%"></div>
-    </div>
-
-    <div class="cfg-db-metrics">
-      <div class="cfg-db-metric">
-        <span>Cookies</span>
-        <strong id="uax-cfg-db-cookies">0</strong>
-      </div>
-      <div class="cfg-db-metric">
-        <span>Caché JSON</span>
-        <strong id="uax-cfg-db-kv">0</strong>
-      </div>
-      <div class="cfg-db-metric">
-        <span>Archivos/Audio</span>
-        <strong id="uax-cfg-db-blobs">0</strong>
-      </div>
-      <div class="cfg-db-metric">
-        <span>Apuntes</span>
-        <strong id="uax-cfg-db-notes">0</strong>
-      </div>
-    </div>
-
-    <div class="cfg-moodle-actions">
-      <button type="button" id="uax-cfg-db-refresh" class="cfg-moodle-btn">Actualizar diagnóstico</button>
-      <button type="button" id="uax-cfg-db-clear" class="cfg-moodle-btn cfg-moodle-btn--danger">
-        Limpiar caché temporal
-      </button>
-    </div>
-  </section>
-
-  <!-- Voz de bienvenida en caché offline -->
-  <section class="cfg-moodle-card" aria-label="Voz de bienvenida en caché">
-    <div class="cfg-moodle-card__head">
-      <div>
-        <strong>Voz de bienvenida IA (Caché offline)</strong>
-        <p id="uax-cfg-voice-meta">Comprobando audio guardado...</p>
-      </div>
-      <span class="cfg-moodle-pill" id="uax-cfg-voice-pill">Sin caché</span>
-    </div>
-    <div class="cfg-moodle-actions">
-      <button type="button" id="uax-cfg-voice-play" class="cfg-upd-btn">Reproducir audio</button>
-      <button type="button" id="uax-cfg-voice-pack" class="cfg-moodle-btn">Descargar pack Opus</button>
-      <a href={routePath('/perfil')} class="cfg-upd-link">Cambiar voz ›</a>
-    </div>
-  </section>
-
-  <!-- Apariencia (Temas descargables) y Control de Voz / Solo Texto -->
-  <AppearanceAndVoicePicker context="config" />
-
-  <div class="cfg-grid">
-    <a href={routePath('/notas')} class="cfg-tile">
-      <strong>Notas</strong>
-      <span>Boleta y promedios</span>
+      <span>Notas</span>
     </a>
-    <a href={routePath('/asistencia')} class="cfg-tile">
-      <strong>Asistencia</strong>
-      <span>Control por curso</span>
+    <a href={routePath('/asistencia')} class="cfg-quick-tile">
+      <div class="cfg-quick-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      </div>
+      <span>Asistencia</span>
     </a>
-    <a href={routePath('/encuestas')} class="cfg-tile">
-      <strong>Encuestas</strong>
-      <span>Evaluación docente</span>
+    <a href={routePath('/encuestas')} class="cfg-quick-tile">
+      <div class="cfg-quick-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="4" width="16" height="16" rx="3" />
+          <path d="M9 12l2 2 4-4" />
+        </svg>
+      </div>
+      <span>Encuestas</span>
     </a>
-    <a href={routePath('/portafolio')} class="cfg-tile">
-      <strong>Portafolio</strong>
-      <span>Apuntes sin conexión</span>
+    <a href={routePath('/portafolio')} class="cfg-quick-tile">
+      <div class="cfg-quick-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6z" />
+          <path d="M8 10h8M8 14h5" />
+        </svg>
+      </div>
+      <span>Portafolio</span>
     </a>
   </div>
 
-  <div class="cfg-actions">
-    <a href={routePath('/actualizar')} class="cfg-row cfg-row--highlight">
-      <span>Actualizar aplicación e historial OTA</span>
-      <span>›</span>
-    </a>
-    <a href={routePath('/perfil')} class="cfg-row">
-      <span>Editar nombre, voz y avatar</span>
-      <span>›</span>
-    </a>
-    <a href={routePath('/login')} class="cfg-row">
-      <span>Conexiones ERP UAC / Moodle UAC</span>
-      <span>›</span>
-    </a>
-    <a href={routePath('/permisos')} class="cfg-row">
-      <span>Revisar permisos de la app</span>
-      <span>›</span>
-    </a>
-    <button type="button" id="uax-replay-onboarding" class="cfg-row cfg-row--danger">
-      <span>Reiniciar flujo inicial (Carga → Bienvenida)</span>
-      <span>↺</span>
+  <!-- Categoría 1: Personalización -->
+  <p class="cfg-cat-group-label">PERSONALIZACIÓN</p>
+  <section class="cfg-cat-card" aria-label="Personalización">
+    <button type="button" class="cfg-cat-row" data-cfg-sheet="uax-sheet-theme">
+      <div class="cfg-cat-row__icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2.7l5.7 6.3a8 8 0 1 1-11.4 0L12 2.7z" />
+        </svg>
+      </div>
+      <div class="cfg-cat-row__body">
+        <strong>Estilo Visual y Fondos</strong>
+        <p id="uax-cfg-sum-theme">UAX Clásico · Modo oscuro</p>
+      </div>
+      <span id="uax-cfg-sum-dot" class="cfg-cat-dot" aria-hidden="true"></span>
+      <span class="cfg-cat-chev">›</span>
     </button>
+
+    <button type="button" class="cfg-cat-row" data-cfg-sheet="uax-sheet-voice">
+      <div class="cfg-cat-row__icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" />
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+          <line x1="12" y1="19" x2="12" y2="22" />
+        </svg>
+      </div>
+      <div class="cfg-cat-row__body">
+        <strong>Voz IA y Alertas Push</strong>
+        <p id="uax-cfg-sum-voice">Kumanta · Voz activa</p>
+      </div>
+      <span class="cfg-cat-chev">›</span>
+    </button>
+  </section>
+
+  <!-- Categoría 2: Cuentas e Integraciones -->
+  <p class="cfg-cat-group-label">CUENTAS E INTEGRACIONES</p>
+  <section class="cfg-cat-card" aria-label="Cuentas e Integraciones">
+    <button type="button" class="cfg-cat-row" data-cfg-sheet="uax-sheet-uac">
+      <div class="cfg-cat-row__icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+        </svg>
+      </div>
+      <div class="cfg-cat-row__body">
+        <strong>Conexiones UAC (Moodle y ERP)</strong>
+        <p id="uax-cfg-sum-uac">Verificando sesiones...</p>
+      </div>
+      <span id="uax-cfg-sum-uac-mark" class="cfg-cat-ok" hidden>✓</span>
+      <span class="cfg-cat-chev">›</span>
+    </button>
+
+    <button type="button" class="cfg-cat-row" data-cfg-sheet="uax-sheet-backend">
+      <div class="cfg-cat-row__icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="6" rx="2" />
+          <rect x="3" y="14" width="18" height="6" rx="2" />
+        </svg>
+      </div>
+      <div class="cfg-cat-row__body">
+        <strong>Servidor Backend y MCP (IA)</strong>
+        <p id="uax-cfg-sum-backend">uax.skrifna.uk · MCP IA</p>
+      </div>
+      <span class="cfg-cat-chev">›</span>
+    </button>
+  </section>
+
+  <!-- Categoría 3: Sistema y Datos -->
+  <p class="cfg-cat-group-label">SISTEMA Y DATOS</p>
+  <section class="cfg-cat-card" aria-label="Sistema y Datos">
+    <button type="button" class="cfg-cat-row" data-cfg-sheet="uax-sheet-db">
+      <div class="cfg-cat-row__icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <ellipse cx="12" cy="5" rx="8" ry="3" />
+          <path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5" />
+          <path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3" />
+        </svg>
+      </div>
+      <div class="cfg-cat-row__body">
+        <strong>Almacenamiento Local (IndexedDB)</strong>
+        <p id="uax-cfg-sum-db">Calculando uso local...</p>
+      </div>
+      <span class="cfg-cat-chev">›</span>
+    </button>
+
+    <button type="button" class="cfg-cat-row" data-cfg-sheet="uax-sheet-ota">
+      <div class="cfg-cat-row__icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+      </div>
+      <div class="cfg-cat-row__body">
+        <strong>Actualizaciones OTA y Sistema</strong>
+        <p id="uax-cfg-sum-ota">v{APP_VERSION} · Permisos · Flujo inicial</p>
+      </div>
+      <span class="cfg-cat-chev">›</span>
+    </button>
+  </section>
+
+  <!-- Sheet 1: Estilo Visual y Fondos -->
+  <div id="uax-sheet-theme" class="cfg-sheet-backdrop" role="dialog" aria-modal="true" hidden>
+    <div class="cfg-sheet">
+      <div class="cfg-sheet-handle" aria-hidden="true"></div>
+      <div class="cfg-sheet-head">
+        <div>
+          <span class="cfg-sheet-kicker">PERSONALIZACIÓN</span>
+          <h2 class="cfg-sheet-title">Estilo Visual y Fondos</h2>
+        </div>
+        <button type="button" class="cfg-sheet-close" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="cfg-sheet-body">
+        <AppearanceAndVoicePicker context="config" section="theme" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Sheet 2: Voz IA y Alertas Push -->
+  <div id="uax-sheet-voice" class="cfg-sheet-backdrop" role="dialog" aria-modal="true" hidden>
+    <div class="cfg-sheet">
+      <div class="cfg-sheet-handle" aria-hidden="true"></div>
+      <div class="cfg-sheet-head">
+        <div>
+          <span class="cfg-sheet-kicker">PERSONALIZACIÓN</span>
+          <h2 class="cfg-sheet-title">Voz IA y Alertas Push</h2>
+        </div>
+        <button type="button" class="cfg-sheet-close" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="cfg-sheet-body">
+        <AppearanceAndVoicePicker context="config" section="voice" />
+
+        <section class="cfg-moodle-card" aria-label="Voz de bienvenida en caché">
+          <div class="cfg-moodle-card__head">
+            <div>
+              <strong>Voz de bienvenida IA (Caché offline)</strong>
+              <p id="uax-cfg-voice-meta">Comprobando audio guardado...</p>
+            </div>
+            <span class="cfg-moodle-pill" id="uax-cfg-voice-pill">Sin caché</span>
+          </div>
+          <div class="cfg-moodle-actions">
+            <button type="button" id="uax-cfg-voice-play" class="cfg-upd-btn">Reproducir audio</button>
+            <button type="button" id="uax-cfg-voice-pack" class="cfg-moodle-btn">Descargar pack Opus</button>
+            <a href={routePath('/perfil')} class="cfg-upd-link">Cambiar voz ›</a>
+          </div>
+        </section>
+
+        <section class="cfg-moodle-card" aria-label="Alertas Push FCM con Voz">
+          <div class="cfg-moodle-card__head">
+            <div>
+              <strong>Alertas Push con Voz (FCM)</strong>
+              <p id="uax-cfg-push-sub">Avisos automáticos cuando se habilitan o vencen tus tareas</p>
+            </div>
+            <span class="cfg-moodle-pill" id="uax-cfg-push-pill">Comprobando...</span>
+          </div>
+          <p class="cfg-moodle-meta" id="uax-cfg-push-meta">
+            Dispositivos activos: — · Historial reciente: —
+          </p>
+          <div class="cfg-moodle-actions">
+            <button type="button" id="uax-cfg-push-register" class="cfg-moodle-btn">Registrar este dispositivo</button>
+            <button type="button" id="uax-cfg-push-test" class="cfg-moodle-btn">Probar aviso con voz</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sheet 3: Conexiones UAC (Moodle y ERP) -->
+  <div id="uax-sheet-uac" class="cfg-sheet-backdrop" role="dialog" aria-modal="true" hidden>
+    <div class="cfg-sheet">
+      <div class="cfg-sheet-handle" aria-hidden="true"></div>
+      <div class="cfg-sheet-head">
+        <div>
+          <span class="cfg-sheet-kicker">CUENTAS E INTEGRACIONES</span>
+          <h2 class="cfg-sheet-title">Conexiones UAC</h2>
+        </div>
+        <button type="button" class="cfg-sheet-close" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="cfg-sheet-body">
+        <section class="cfg-moodle-card" aria-label="Sesión Aula Virtual Moodle UAC">
+          <div class="cfg-moodle-card__head">
+            <div>
+              <strong>Aula Virtual (Moodle UAC)</strong>
+              <p id="uax-cfg-moodle-user">Sin sesión vinculada todavía</p>
+            </div>
+            <span class="cfg-moodle-pill" id="uax-cfg-moodle-pill">Sin vincular</span>
+          </div>
+
+          <div id="uax-cfg-moodle-details" class="cfg-moodle-details" hidden>
+            <label class="cfg-moodle-label" for="uax-cfg-cookie-input">Cookie MoodleSessionAVPregrado</label>
+            <div class="cfg-moodle-cookie-row">
+              <input id="uax-cfg-cookie-input" type="password" readonly value="" placeholder="Sin valor visible" />
+              <button type="button" id="uax-cfg-cookie-toggle">Mostrar</button>
+              <button type="button" id="uax-cfg-cookie-copy">Copiar</button>
+            </div>
+
+            <p class="cfg-moodle-meta" id="uax-cfg-moodle-meta"></p>
+
+            <details class="cfg-moodle-trace">
+              <summary>Todas las cookies guardadas (<span id="uax-cfg-moodle-cookies-count">0</span>)</summary>
+              <button type="button" id="uax-cfg-moodle-copy-all" class="cfg-cookie-all-btn">Copiar header Cookie completo</button>
+              <ul id="uax-cfg-moodle-cookies-list" class="cfg-cookie-list"></ul>
+            </details>
+
+            <details class="cfg-moodle-trace">
+              <summary>Ver redirecciones supervisadas (<span id="uax-cfg-trace-count">0</span>)</summary>
+              <ul id="uax-cfg-trace-list"></ul>
+            </details>
+
+            <div class="cfg-moodle-actions">
+              <a href={routePath('/login')} class="cfg-moodle-btn">Re-vincular Moodle</a>
+              <button type="button" id="uax-cfg-cookie-clear" class="cfg-moodle-btn cfg-moodle-btn--danger">Borrar cookie</button>
+            </div>
+          </div>
+
+          <div id="uax-cfg-moodle-empty" class="cfg-moodle-empty">
+            <a href={routePath('/login')} class="cfg-upd-btn cfg-moodle-connect">Conectar Moodle UAC ahora</a>
+          </div>
+        </section>
+
+        <section class="cfg-moodle-card" aria-label="Sesión ERP University Erp UAC">
+          <div class="cfg-moodle-card__head">
+            <div>
+              <strong>ERP University (Erp UAC)</strong>
+              <p id="uax-cfg-erp-user">Sin sesión vinculada todavía</p>
+            </div>
+            <span class="cfg-moodle-pill" id="uax-cfg-erp-pill">Sin vincular</span>
+          </div>
+
+          <div id="uax-cfg-erp-details" class="cfg-moodle-details" hidden>
+            <label class="cfg-moodle-label" for="uax-cfg-erp-cookie-input">Cookie de sesión (PHPSESSID / ERP)</label>
+            <div class="cfg-moodle-cookie-row">
+              <input id="uax-cfg-erp-cookie-input" type="password" readonly value="" placeholder="Sin valor visible" />
+              <button type="button" id="uax-cfg-erp-cookie-toggle">Mostrar</button>
+              <button type="button" id="uax-cfg-erp-cookie-copy">Copiar</button>
+            </div>
+
+            <p class="cfg-moodle-meta" id="uax-cfg-erp-meta"></p>
+
+            <details class="cfg-moodle-trace">
+              <summary>Todas las cookies guardadas (<span id="uax-cfg-erp-cookies-count">0</span>)</summary>
+              <button type="button" id="uax-cfg-erp-copy-all" class="cfg-cookie-all-btn">Copiar header Cookie completo</button>
+              <ul id="uax-cfg-erp-cookies-list" class="cfg-cookie-list"></ul>
+            </details>
+
+            <details class="cfg-moodle-trace">
+              <summary>Ver redirecciones supervisadas (<span id="uax-cfg-erp-trace-count">0</span>)</summary>
+              <ul id="uax-cfg-erp-trace-list"></ul>
+            </details>
+
+            <div class="cfg-moodle-actions">
+              <a href={routePath('/login')} class="cfg-moodle-btn">Re-vincular ERP</a>
+              <button type="button" id="uax-cfg-erp-cookie-clear" class="cfg-moodle-btn cfg-moodle-btn--danger">Borrar cookie</button>
+            </div>
+          </div>
+
+          <div id="uax-cfg-erp-empty" class="cfg-moodle-empty">
+            <a href={routePath('/login')} class="cfg-upd-btn cfg-moodle-connect">Conectar Erp UAC ahora</a>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sheet 4: Servidor Backend y MCP -->
+  <div id="uax-sheet-backend" class="cfg-sheet-backdrop" role="dialog" aria-modal="true" hidden>
+    <div class="cfg-sheet">
+      <div class="cfg-sheet-handle" aria-hidden="true"></div>
+      <div class="cfg-sheet-head">
+        <div>
+          <span class="cfg-sheet-kicker">CUENTAS E INTEGRACIONES</span>
+          <h2 class="cfg-sheet-title">Servidor Backend y MCP</h2>
+        </div>
+        <button type="button" class="cfg-sheet-close" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="cfg-sheet-body">
+        <section class="cfg-moodle-card" aria-label="Servidor Backend UAX">
+          <div class="cfg-moodle-card__head">
+            <div>
+              <strong>Servidor Backend UAX</strong>
+              <p id="uax-cfg-api-sub">Verificando conexión con backend...</p>
+            </div>
+            <span class="cfg-moodle-pill" id="uax-cfg-api-pill">Probando...</span>
+          </div>
+
+          <div class="cfg-moodle-cookie-row">
+            <input id="uax-cfg-api-url" type="url" value="https://uax.skrifna.uk" placeholder="https://uax.skrifna.uk" />
+            <button type="button" id="uax-cfg-api-save">Guardar</button>
+          </div>
+
+          <p class="cfg-moodle-meta" id="uax-cfg-api-auth">Cuenta: comprobando sesión...</p>
+
+          <div class="cfg-moodle-actions">
+            <button type="button" id="uax-cfg-api-sync" class="cfg-moodle-btn">Sincronizar ahora</button>
+            <button type="button" id="uax-cfg-api-ping" class="cfg-moodle-btn">Ping de Vida Aula</button>
+            <button type="button" id="uax-cfg-api-logout" class="cfg-moodle-btn cfg-moodle-btn--danger">Cerrar sesión</button>
+          </div>
+        </section>
+
+        <section class="cfg-moodle-card" aria-label="Conexión MCP Personal">
+          <div class="cfg-moodle-card__head">
+            <div>
+              <strong>Conexión MCP Personal (IA)</strong>
+              <p id="uax-cfg-mcp-sub">Conecta Claude, Antigravity o Cursor a tus cursos, perfil, tareas y entregas</p>
+            </div>
+            <span class="cfg-moodle-pill" id="uax-cfg-mcp-pill">Sin crear</span>
+          </div>
+
+          <div id="uax-cfg-mcp-empty" class="cfg-moodle-empty">
+            <button type="button" id="uax-cfg-mcp-create" class="cfg-upd-btn cfg-moodle-connect">Crear conexión MCP</button>
+          </div>
+
+          <div id="uax-cfg-mcp-details" class="cfg-moodle-details" hidden>
+            <label class="cfg-moodle-label" for="uax-cfg-mcp-url">Endpoint MCP (/mcp/&lt;usuario&gt;/&lt;token_mcp&gt;)</label>
+            <div class="cfg-moodle-cookie-row">
+              <input id="uax-cfg-mcp-url" type="password" readonly value="" placeholder="Sin conexión activa" />
+              <button type="button" id="uax-cfg-mcp-toggle">Mostrar</button>
+              <button type="button" id="uax-cfg-mcp-copy">Copiar URL</button>
+            </div>
+
+            <p class="cfg-moodle-meta" id="uax-cfg-mcp-meta">9 herramientas activas · Listo para usar</p>
+
+            <details class="cfg-moodle-trace">
+              <summary>Configuración JSON para clientes MCP</summary>
+              <button type="button" id="uax-cfg-mcp-copy-json" class="cfg-cookie-all-btn">Copiar configuración JSON</button>
+              <pre id="uax-cfg-mcp-json" class="cfg-mcp-pre"></pre>
+            </details>
+
+            <div class="cfg-moodle-actions">
+              <button type="button" id="uax-cfg-mcp-rotate" class="cfg-moodle-btn">Regenerar token</button>
+              <button type="button" id="uax-cfg-mcp-revoke" class="cfg-moodle-btn cfg-moodle-btn--danger">Revocar</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sheet 5: Base de Datos Local IndexedDB (Diseño Imagen 4) -->
+  <div id="uax-sheet-db" class="cfg-sheet-backdrop" role="dialog" aria-modal="true" hidden>
+    <div class="cfg-sheet">
+      <div class="cfg-sheet-handle" aria-hidden="true"></div>
+      <div class="cfg-sheet-head">
+        <div>
+          <span class="cfg-sheet-kicker">BASE DE DATOS LOCAL</span>
+          <h2 class="cfg-sheet-title">UAX_CacheDB (IndexedDB)</h2>
+        </div>
+        <button type="button" class="cfg-sheet-close" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="cfg-sheet-body">
+        <section class="cfg-moodle-card" aria-label="Base de datos local IndexedDB">
+          <div class="cfg-moodle-card__head">
+            <div>
+              <strong id="uax-cfg-db-sub">0.00 MB de Dinámica</strong>
+            </div>
+            <span class="cfg-moodle-pill" id="uax-cfg-db-pill">Iniciando...</span>
+          </div>
+
+          <div class="cfg-db-bar" aria-hidden="true">
+            <div class="cfg-db-bar__fill" id="uax-cfg-db-bar" style="width: 4%"></div>
+          </div>
+          <p class="cfg-moodle-meta" id="uax-cfg-db-mode">Modo estándar · Persistencia local habilitada</p>
+        </section>
+
+        <div class="cfg-db-metrics">
+          <div class="cfg-db-metric">
+            <span>Cookies</span>
+            <strong id="uax-cfg-db-cookies">0</strong>
+          </div>
+          <div class="cfg-db-metric">
+            <span>Caché JSON</span>
+            <strong id="uax-cfg-db-kv">0</strong>
+          </div>
+          <div class="cfg-db-metric">
+            <span>Audio</span>
+            <strong id="uax-cfg-db-blobs">0</strong>
+          </div>
+          <div class="cfg-db-metric">
+            <span>Apuntes</span>
+            <strong id="uax-cfg-db-notes">0</strong>
+          </div>
+        </div>
+
+        <div class="cfg-moodle-actions">
+          <button type="button" id="uax-cfg-db-refresh" class="cfg-moodle-btn">Actualizar diagnóstico</button>
+          <button type="button" id="uax-cfg-db-clear" class="cfg-moodle-btn cfg-moodle-btn--danger">Limpiar caché temporal</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sheet 6: Actualizaciones OTA y Sistema -->
+  <div id="uax-sheet-ota" class="cfg-sheet-backdrop" role="dialog" aria-modal="true" hidden>
+    <div class="cfg-sheet">
+      <div class="cfg-sheet-handle" aria-hidden="true"></div>
+      <div class="cfg-sheet-head">
+        <div>
+          <span class="cfg-sheet-kicker">SISTEMA Y DATOS</span>
+          <h2 class="cfg-sheet-title">Actualizaciones OTA y Sistema</h2>
+        </div>
+        <button type="button" class="cfg-sheet-close" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="cfg-sheet-body">
+        <section class="cfg-update-card" aria-label="Actualizar aplicación">
+          <div class="cfg-update-card__info">
+            <div class="cfg-update-card__title-row">
+              <strong>Actualizar aplicación</strong>
+              <span class="cfg-version-pill">v{APP_VERSION}</span>
+            </div>
+            <p id="uax-cfg-upd-sub">Autoactualizador conectado a uax.skrifna.uk</p>
+          </div>
+          <div class="cfg-update-card__actions">
+            <button type="button" id="uax-cfg-quick-update" class="cfg-upd-btn">Buscar ahora</button>
+            <a href={routePath('/actualizar')} class="cfg-upd-link">Abrir historial ›</a>
+          </div>
+        </section>
+
+        <div class="cfg-actions">
+          <a href={routePath('/actualizar')} class="cfg-row cfg-row--highlight">
+            <span>Historial de versiones OTA</span>
+            <span>›</span>
+          </a>
+          <a href={routePath('/perfil')} class="cfg-row">
+            <span>Editar nombre, voz y avatar</span>
+            <span>›</span>
+          </a>
+          <a href={routePath('/permisos')} class="cfg-row">
+            <span>Revisar permisos de la app</span>
+            <span>›</span>
+          </a>
+          <button type="button" id="uax-replay-onboarding" class="cfg-row cfg-row--danger">
+            <span>Reiniciar flujo inicial (Carga → Bienvenida)</span>
+            <span>↺</span>
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </BaseLayout>
 
@@ -333,6 +516,7 @@ import { routePath } from '../lib/routes';
   import { loadUaxState, resetUaxState, saveUaxState } from '../lib/storage';
   import { checkForUpdate, getInstalledVersion } from '../lib/updater';
   import { routePath } from '../lib/routes';
+  import { findThemeMeta, loadThemePrefs } from '../lib/themes';
   import {
     clearErpSession,
     clearMoodleSession,
@@ -472,11 +656,20 @@ import { routePath } from '../lib/routes';
     const quotaText = stats.quotaBytes > 0 ? formatMb(stats.quotaBytes) : 'Dinámica';
     const persistText = stats.persistent ? 'Almacenamiento persistente' : 'Modo estándar';
 
+    const dbModeEl = document.getElementById('uax-cfg-db-mode');
+    const sumDbEl = document.getElementById('uax-cfg-sum-db');
+
     if (subElDb) {
-      subElDb.textContent = `${stats.dbName} · ${usedText} usados de ${quotaText} · ${persistText}`;
+      subElDb.textContent = `${usedText} de ${quotaText}`;
+    }
+    if (dbModeEl) {
+      dbModeEl.textContent = `${persistText} · Persistencia local habilitada`;
+    }
+    if (sumDbEl) {
+      sumDbEl.textContent = `${usedText} usados · ${stats.counts.kv_cache} caché JSON · ${stats.counts.blobs} audio`;
     }
     if (pillElDb) {
-      pillElDb.textContent = 'IndexedDB activo ✓';
+      pillElDb.textContent = 'Activo ✓';
       pillElDb.className = 'cfg-moodle-pill is-ok';
     }
     if (barElDb) {
@@ -738,7 +931,7 @@ import { routePath } from '../lib/routes';
     }
 
     if (res.hasUpdate) {
-      window.location.href = routePath('/actualizar');
+      window.dispatchEvent(new CustomEvent('uax:open-update-modal', { detail: { result: res } }));
     } else {
       if (subEl) subEl.textContent = `Al día (v${res.installed.versionName}) · Revisado ${res.checkedAt}`;
       window.dispatchEvent(
@@ -1203,6 +1396,143 @@ import { routePath } from '../lib/routes';
   });
 
   renderVoiceCache();
+
+  // === Control de hojas deslizables y resúmenes por categoría ===
+  const openCfgSheet = (id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.hidden = false;
+    el.classList.add('is-open');
+  };
+
+  const closeCfgSheet = (el: Element | null) => {
+    if (!el) return;
+    el.classList.remove('is-open');
+    (el as HTMLElement).hidden = true;
+  };
+
+  document.querySelectorAll<HTMLButtonElement>('[data-cfg-sheet]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.dataset.cfgSheet;
+      if (targetId) openCfgSheet(targetId);
+    });
+  });
+
+  document.querySelectorAll('.cfg-sheet-backdrop').forEach((backdrop) => {
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeCfgSheet(backdrop);
+    });
+    backdrop.querySelector('.cfg-sheet-close')?.addEventListener('click', () => closeCfgSheet(backdrop));
+  });
+
+  async function refreshThemeAndVoiceSummaries() {
+    const [prefs, state] = await Promise.all([loadThemePrefs(), loadUaxState()]);
+    const meta = findThemeMeta(prefs.themeId);
+    const sumThemeEl = document.getElementById('uax-cfg-sum-theme');
+    const sumDotEl = document.getElementById('uax-cfg-sum-dot') as HTMLElement | null;
+    const sumVoiceEl = document.getElementById('uax-cfg-sum-voice');
+    const accKickerEl = document.getElementById('uax-cfg-acc-kicker');
+    const accNameEl = document.getElementById('uax-cfg-acc-name');
+
+    if (sumThemeEl) {
+      const wpLabel = meta.supportsWallpaper
+        ? !prefs.wallpaperValue
+          ? 'Teto'
+          : 'Fondo propio'
+        : meta.modes.length > 1
+          ? prefs.mode === 'light'
+            ? 'Claro'
+            : 'Oscuro'
+          : 'Único';
+      sumThemeEl.textContent = `${meta.name} · ${wpLabel}`;
+    }
+    if (sumDotEl) {
+      const accentRaw = getComputedStyle(document.documentElement).getPropertyValue('--t-accent').trim();
+      sumDotEl.style.background = accentRaw || meta.swatches[1];
+    }
+    if (sumVoiceEl) {
+      const vName = (state.profile.voice || 'kumanta').replace(/^\w/, (c) => c.toUpperCase());
+      const voiceStatus = state.profile.voiceEnabled === false || state.profile.voice === 'none'
+        ? 'Solo texto'
+        : state.profile.voiceNotificationsEnabled === false
+          ? `${vName} · Push sin voz`
+          : `${vName} · Voz activa`;
+      sumVoiceEl.textContent = voiceStatus;
+    }
+
+    if (accNameEl) {
+      accNameEl.textContent = `${state.profile.name || 'Estudiante UAC'}`;
+    }
+
+    const chipBackend = document.getElementById('uax-cfg-chip-backend');
+    const chipMcp = document.getElementById('uax-cfg-chip-mcp');
+    const chipUac = document.getElementById('uax-cfg-chip-uac');
+    const sumUac = document.getElementById('uax-cfg-sum-uac');
+    const sumUacMark = document.getElementById('uax-cfg-sum-uac-mark');
+    const sumBackend = document.getElementById('uax-cfg-sum-backend');
+
+    const [health, logged, mSess, eSess] = await Promise.all([
+      checkBackendHealth(),
+      isAuthenticated(),
+      loadMoodleSession(),
+      loadErpSession(),
+    ]);
+
+    if (chipBackend) {
+      chipBackend.textContent = health.ok ? `● Backend ${health.latencyMs}ms` : 'Backend offline';
+      chipBackend.className = health.ok ? 'cfg-moodle-pill is-ok' : 'cfg-moodle-pill';
+    }
+
+    let userCode = '';
+    let userSchool = '';
+    if (logged) {
+      try {
+        const me = await authMe(false);
+        userCode = me.user.codigo || '';
+        userSchool = me.user.escuela || '';
+      } catch {}
+    }
+    if (accKickerEl) {
+      accKickerEl.textContent = userCode ? `CUENTA UAX · ${userCode}` : 'CUENTA UAX · Modo local';
+    }
+    if (accNameEl) {
+      accNameEl.textContent = userSchool
+        ? `${state.profile.name || 'Estudiante UAC'} · ${userSchool}`
+        : `${state.profile.name || 'Estudiante UAC'}`;
+    }
+
+    const moodleOk = Boolean(mSess);
+    const erpOk = Boolean(eSess);
+    if (sumUac) {
+      sumUac.textContent = `Moodle: ${moodleOk ? 'Conectado' : 'Pendiente'} · ERP: ${erpOk ? 'Conectado' : 'Pendiente'}`;
+    }
+    if (sumUacMark) (sumUacMark as HTMLElement).hidden = !(moodleOk && erpOk);
+    if (chipUac) {
+      chipUac.textContent = moodleOk && erpOk ? 'Moodle & ERP ✓' : 'UAC parcial';
+      chipUac.className = moodleOk && erpOk ? 'cfg-moodle-pill is-ok' : 'cfg-moodle-pill';
+    }
+
+    if (logged) {
+      try {
+        const mcp = await getMcpConnection();
+        if (chipMcp) {
+          chipMcp.textContent = mcp.active ? 'MCP Activo ✓' : 'MCP Inactivo';
+          chipMcp.className = mcp.active ? 'cfg-moodle-pill is-ok' : 'cfg-moodle-pill';
+        }
+        if (sumBackend) {
+          const urlClean = (await getApiBaseUrl()).replace(/^https?:\/\//, '');
+          sumBackend.textContent = `${urlClean} · ${mcp.tools_count || 9} herramientas IA`;
+        }
+      } catch {}
+    } else if (chipMcp) {
+      chipMcp.textContent = 'MCP Sin sesión';
+    }
+  }
+
+  void refreshThemeAndVoiceSummaries();
+  window.addEventListener('uax:theme-changed', () => void refreshThemeAndVoiceSummaries());
+  window.addEventListener('uax:theme-ui-updated', () => void refreshThemeAndVoiceSummaries());
+  window.addEventListener('uax:audio-prefs-changed', () => void refreshThemeAndVoiceSummaries());
 </script>
 
 <style>
@@ -1582,5 +1912,290 @@ import { routePath } from '../lib/routes';
   .cfg-row--danger {
     color: #fca5a5;
     border-color: rgba(239, 68, 68, 0.25);
+  }
+
+  /* === Diseño Categorizado por Hojas (Imágenes 1, 2 y 4) === */
+  .cfg-page-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 4px 0 12px;
+  }
+
+  .cfg-page-title {
+    font-size: 1.55rem;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.15;
+  }
+
+  .cfg-page-sub {
+    font-size: 0.76rem;
+    color: #94a3b8;
+    margin-top: 3px;
+  }
+
+  .cfg-account-card {
+    padding: 14px 15px;
+    border-radius: 22px;
+    background: #12182c;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    margin-bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .cfg-account-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .cfg-account-kicker {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: #94a3b8;
+    text-transform: uppercase;
+  }
+
+  .cfg-account-name {
+    display: block;
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: #ffffff;
+    margin-top: 2px;
+    line-height: 1.3;
+  }
+
+  .cfg-account-edit {
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #ffffff;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .cfg-account-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .cfg-quick-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .cfg-quick-tile {
+    padding: 12px 6px;
+    border-radius: 18px;
+    background: #12182c;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+  }
+
+  .cfg-quick-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.07);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #e2e8f0;
+  }
+
+  .cfg-quick-tile span {
+    font-size: 0.71rem;
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+  .cfg-cat-group-label {
+    font-size: 0.69rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+    margin: 4px 4px 8px;
+    text-transform: uppercase;
+  }
+
+  .cfg-cat-card {
+    border-radius: 22px;
+    background: #12182c;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    margin-bottom: 14px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cfg-cat-row {
+    width: 100%;
+    padding: 13px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .cfg-cat-row:last-child {
+    border-bottom: none;
+  }
+
+  .cfg-cat-row__icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #e2e8f0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .cfg-cat-row__body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .cfg-cat-row__body strong {
+    display: block;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+  .cfg-cat-row__body p {
+    font-size: 0.73rem;
+    color: #94a3b8;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cfg-cat-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: #f0858a;
+    border: 2px solid rgba(255, 255, 255, 0.45);
+    flex-shrink: 0;
+  }
+
+  .cfg-cat-ok {
+    color: #3ae39c;
+    font-weight: 800;
+    font-size: 0.88rem;
+    flex-shrink: 0;
+  }
+
+  .cfg-cat-chev {
+    color: #94a3b8;
+    font-size: 1.05rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  /* Hojas deslizables de categorías */
+  .cfg-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba(4, 7, 18, 0.72);
+    backdrop-filter: blur(8px);
+    padding: 0;
+  }
+
+  .cfg-sheet-backdrop[hidden] {
+    display: none;
+  }
+
+  .cfg-sheet-backdrop.is-open {
+    display: flex;
+  }
+
+  .cfg-sheet {
+    width: 100%;
+    max-width: 480px;
+    max-height: 88dvh;
+    border-radius: 28px 28px 0 0;
+    padding: 10px 16px calc(22px + var(--safe-bottom));
+    background: #10172b;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    animation: sheetUp 0.22s var(--ease-smooth) forwards;
+  }
+
+  .cfg-sheet-handle {
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+    margin: 2px auto 4px;
+    flex-shrink: 0;
+  }
+
+  .cfg-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .cfg-sheet-kicker {
+    display: block;
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+  }
+
+  .cfg-sheet-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #ffffff;
+    margin-top: 2px;
+  }
+
+  .cfg-sheet-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #e2e8f0;
+    font-size: 0.9rem;
+    flex-shrink: 0;
+  }
+
+  .cfg-sheet-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
 </style>

@@ -1,0 +1,484 @@
+---
+import { APP_VERSION } from '../lib/updater';
+import { routePath } from '../lib/routes';
+---
+
+<div id="uax-update-modal" class="upd-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="uax-upd-m-title" hidden>
+  <div class="upd-modal-card">
+    <div class="upd-modal-head">
+      <div class="upd-modal-head-left">
+        <div class="upd-modal-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="6" y="2" width="12" height="20" rx="2.5" />
+            <path d="M12 8v6" />
+            <polyline points="9.5 11.5 12 14 14.5 11.5" />
+          </svg>
+        </div>
+        <div>
+          <h3 id="uax-upd-m-title" class="upd-modal-title">Actualización Disponible</h3>
+          <p id="uax-upd-m-sub" class="upd-modal-sub">Una nueva versión está lista</p>
+        </div>
+      </div>
+      <button type="button" id="uax-upd-m-close" class="upd-modal-close" aria-label="Cerrar">✕</button>
+    </div>
+
+    <div class="upd-modal-compare">
+      <div class="upd-modal-ver">
+        <span>Actual</span>
+        <strong id="uax-upd-m-cur">v{APP_VERSION}</strong>
+      </div>
+      <span class="upd-modal-arrow" aria-hidden="true">→</span>
+      <div class="upd-modal-ver">
+        <span>Nuevo</span>
+        <strong id="uax-upd-m-new" class="upd-modal-new-ver">v—</strong>
+      </div>
+    </div>
+
+    <ul id="uax-upd-m-log" class="upd-modal-log"></ul>
+
+    <div id="uax-upd-m-actions" class="upd-modal-actions">
+      <button type="button" id="uax-upd-m-now" class="upd-modal-primary">Actualizar ahora</button>
+      <button type="button" id="uax-upd-m-later" class="upd-modal-later">Más tarde</button>
+    </div>
+
+    <div id="uax-upd-m-progress-wrap" class="upd-modal-progress-box" hidden>
+      <div class="upd-modal-prog-head">
+        <span class="upd-modal-spin" aria-hidden="true"></span>
+        <strong id="uax-upd-m-prog-lbl">Descargando...</strong>
+      </div>
+      <div class="upd-modal-bar">
+        <span id="uax-upd-m-bar-fill" style="width: 0%"></span>
+      </div>
+      <div class="upd-modal-stats">
+        <span id="uax-upd-m-mb">0.0 / — MB</span>
+        <strong id="uax-upd-m-pct">0%</strong>
+      </div>
+      <button type="button" id="uax-upd-m-cancel" class="upd-modal-cancel">Cancelar</button>
+    </div>
+
+    <div class="upd-modal-foot-link">
+      <a href={routePath('/actualizar')}>Ver historial completo de versiones ›</a>
+    </div>
+  </div>
+</div>
+
+<script>
+  import {
+    checkForUpdate,
+    getAutoCheckEnabled,
+    installUpdate,
+    type UpdateCheckResult,
+  } from '../lib/updater';
+
+  function initGlobalUpdateModal() {
+    const modal = document.getElementById('uax-update-modal');
+    if (!modal || (modal as HTMLElement).dataset.bound === '1') return;
+    (modal as HTMLElement).dataset.bound = '1';
+
+    const curEl = document.getElementById('uax-upd-m-cur');
+    const newEl = document.getElementById('uax-upd-m-new');
+    const subEl = document.getElementById('uax-upd-m-sub');
+    const logEl = document.getElementById('uax-upd-m-log');
+    const actionsEl = document.getElementById('uax-upd-m-actions');
+    const progressWrap = document.getElementById('uax-upd-m-progress-wrap');
+    const barFill = document.getElementById('uax-upd-m-bar-fill') as HTMLElement | null;
+    const mbEl = document.getElementById('uax-upd-m-mb');
+    const pctEl = document.getElementById('uax-upd-m-pct');
+    const progLbl = document.getElementById('uax-upd-m-prog-lbl');
+
+    const nowBtn = document.getElementById('uax-upd-m-now') as HTMLButtonElement | null;
+    const laterBtn = document.getElementById('uax-upd-m-later');
+    const closeBtn = document.getElementById('uax-upd-m-close');
+    const cancelBtn = document.getElementById('uax-upd-m-cancel');
+
+    let currentResult: UpdateCheckResult | null = null;
+    let downloadCancelled = false;
+
+    const resetState = () => {
+      if (actionsEl) actionsEl.hidden = false;
+      if (progressWrap) progressWrap.hidden = true;
+      if (barFill) barFill.style.width = '0%';
+      if (pctEl) pctEl.textContent = '0%';
+      if (nowBtn) nowBtn.disabled = false;
+      downloadCancelled = false;
+    };
+
+    const closeModal = (rememberDismiss = true) => {
+      modal.classList.remove('is-open');
+      modal.hidden = true;
+      if (rememberDismiss && currentResult?.remote?.version) {
+        try {
+          sessionStorage.setItem('uax_dismissed_update_v', currentResult.remote.version);
+        } catch {}
+      }
+      resetState();
+    };
+
+    const openWithResult = (res: UpdateCheckResult) => {
+      if (!res.remote) return;
+      currentResult = res;
+      resetState();
+
+      if (curEl) curEl.textContent = `v${res.installed.versionName}`;
+      if (newEl) newEl.textContent = `v${res.remote.version}`;
+      if (subEl) {
+        subEl.textContent = res.hasUpdate
+          ? 'Una nueva versión está lista para instalar'
+          : 'Ya cuentas con la versión más reciente';
+      }
+      if (logEl) {
+        logEl.innerHTML = '';
+        for (const item of (res.remote.changelog || []).slice(0, 4)) {
+          const li = document.createElement('li');
+          li.textContent = item;
+          logEl.appendChild(li);
+        }
+        logEl.hidden = (res.remote.changelog || []).length === 0;
+      }
+
+      if (mbEl) {
+        const totalMb = res.remote.sizeMB || (res.remote.sizeBytes ? (res.remote.sizeBytes / (1024 * 1024)).toFixed(1) : '—');
+        mbEl.textContent = `0.0 / ${totalMb} MB`;
+      }
+
+      modal.hidden = false;
+      modal.classList.add('is-open');
+    };
+
+    closeBtn?.addEventListener('click', () => closeModal(true));
+    laterBtn?.addEventListener('click', () => closeModal(true));
+    cancelBtn?.addEventListener('click', () => {
+      downloadCancelled = true;
+      closeModal(true);
+    });
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal && progressWrap?.hidden !== false) {
+        closeModal(true);
+      }
+    });
+
+    nowBtn?.addEventListener('click', async () => {
+      if (!currentResult?.remote?.apkUrl) return;
+      downloadCancelled = false;
+      if (actionsEl) actionsEl.hidden = true;
+      if (progressWrap) progressWrap.hidden = false;
+      if (progLbl) progLbl.textContent = 'Descargando...';
+
+      const totalFallbackMb = currentResult.remote.sizeMB || '9.5';
+      try {
+        const status = await installUpdate(currentResult.remote.apkUrl, (ev) => {
+          if (downloadCancelled) return;
+          const pct = Math.min(100, Math.max(0, Math.round(ev.percent || 0)));
+          const dlMb = (ev.downloadedBytes / (1024 * 1024)).toFixed(1);
+          const totMb = ev.totalBytes > 0 ? (ev.totalBytes / (1024 * 1024)).toFixed(1) : totalFallbackMb;
+          if (barFill) barFill.style.width = `${pct}%`;
+          if (pctEl) pctEl.textContent = `${pct}%`;
+          if (mbEl) mbEl.textContent = `${dlMb} / ${totMb} MB`;
+        });
+        if (downloadCancelled) return;
+
+        if (status === 'installing') {
+          if (barFill) barFill.style.width = '100%';
+          if (pctEl) pctEl.textContent = '100%';
+          if (progLbl) progLbl.textContent = 'Abriendo instalador Android...';
+        } else if (status === 'permission_required') {
+          if (progLbl) progLbl.textContent = 'Habilita "Instalar apps desconocidas"';
+          window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Autoriza la instalación en Ajustes para finalizar' }));
+        } else {
+          if (barFill) barFill.style.width = '100%';
+          if (pctEl) pctEl.textContent = '100%';
+          if (progLbl) progLbl.textContent = `Descargando v${currentResult.remote.version}...`;
+          window.dispatchEvent(new CustomEvent('uax:toast', { detail: `Descargando APK v${currentResult.remote.version}...` }));
+          window.setTimeout(() => closeModal(false), 1500);
+        }
+      } catch (err) {
+        if (!downloadCancelled) {
+          resetState();
+          window.dispatchEvent(
+            new CustomEvent('uax:toast', {
+              detail: err instanceof Error ? err.message : 'No se pudo descargar la actualización',
+            })
+          );
+        }
+      }
+    });
+
+    window.addEventListener('uax:open-update-modal', (ev: Event) => {
+      const detail = (ev as CustomEvent<{ result?: UpdateCheckResult }>).detail;
+      if (detail?.result) {
+        openWithResult(detail.result);
+      } else {
+        void checkForUpdate().then((res) => {
+          if (res.remote) openWithResult(res);
+        });
+      }
+    });
+
+    // Chequeo automático en Home o cuando se abre desde una notificación OTA
+    const path = window.location.pathname.replace(/\/index\.html$/, '').replace(/\/$/, '') || '/';
+    const forceByUrl = new URLSearchParams(window.location.search).get('update') === '1';
+    if (path === '/panel' || forceByUrl) {
+      void getAutoCheckEnabled().then(async (enabled) => {
+        if (!enabled && !forceByUrl) return;
+        const res = await checkForUpdate();
+        if (!res.hasUpdate || !res.remote) return;
+        window.dispatchEvent(new CustomEvent('uax:update-available', { detail: res }));
+        try {
+          const dismissed = sessionStorage.getItem('uax_dismissed_update_v');
+          if (!forceByUrl && dismissed === res.remote.version) return;
+        } catch {}
+        openWithResult(res);
+      });
+    }
+  }
+
+  initGlobalUpdateModal();
+</script>
+
+<style>
+  .upd-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    background: rgba(5, 8, 18, 0.72);
+    backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+  }
+
+  .upd-modal-backdrop[hidden] {
+    display: none;
+  }
+
+  .upd-modal-backdrop.is-open {
+    display: flex;
+  }
+
+  .upd-modal-card {
+    width: 100%;
+    max-width: 360px;
+    border-radius: 26px;
+    padding: 18px;
+    background: rgba(16, 22, 42, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    animation: sheetUp 0.22s var(--ease-smooth) forwards;
+  }
+
+  .upd-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .upd-modal-head-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .upd-modal-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: rgba(59, 130, 246, 0.18);
+    border: 1px solid rgba(96, 165, 250, 0.35);
+    color: #60a5fa;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .upd-modal-title {
+    font-size: 1rem;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.2;
+  }
+
+  .upd-modal-sub {
+    font-size: 0.75rem;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+
+  .upd-modal-close {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+  }
+
+  .upd-modal-compare {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+  }
+
+  .upd-modal-ver {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .upd-modal-ver span {
+    font-size: 0.7rem;
+    color: #94a3b8;
+    font-weight: 600;
+  }
+
+  .upd-modal-ver strong {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #ffffff;
+  }
+
+  .upd-modal-new-ver {
+    color: #60a5fa !important;
+  }
+
+  .upd-modal-arrow {
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: #60a5fa;
+  }
+
+  .upd-modal-log {
+    margin: 0;
+    padding-left: 16px;
+    font-size: 0.76rem;
+    line-height: 1.45;
+    color: #cbd5e1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .upd-modal-log[hidden] {
+    display: none;
+  }
+
+  .upd-modal-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .upd-modal-actions[hidden] {
+    display: none;
+  }
+
+  .upd-modal-primary,
+  .upd-modal-later,
+  .upd-modal-cancel {
+    padding: 11px 14px;
+    border-radius: 999px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .upd-modal-primary {
+    background: var(--color-primary, #3b82f6);
+    color: #ffffff;
+  }
+
+  .upd-modal-later,
+  .upd-modal-cancel {
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #e2e8f0;
+    width: 100%;
+  }
+
+  .upd-modal-progress-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+  }
+
+  .upd-modal-progress-box[hidden] {
+    display: none;
+  }
+
+  .upd-modal-prog-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.86rem;
+    color: #ffffff;
+  }
+
+  .upd-modal-spin {
+    width: 15px;
+    height: 15px;
+    border-radius: 999px;
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    border-top-color: #60a5fa;
+    animation: updSpin 0.8s linear infinite;
+  }
+
+  @keyframes updSpin {
+    to { transform: rotate(360deg); }
+  }
+
+  .upd-modal-bar {
+    height: 7px;
+    width: 100%;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+  }
+
+  .upd-modal-bar span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #3b82f6, #60a5fa);
+    transition: width 0.16s ease;
+  }
+
+  .upd-modal-stats {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.76rem;
+    color: #94a3b8;
+  }
+
+  .upd-modal-stats strong {
+    color: #60a5fa;
+    font-weight: 800;
+  }
+
+  .upd-modal-foot-link {
+    text-align: center;
+  }
+
+  .upd-modal-foot-link a {
+    font-size: 0.73rem;
+    color: #94a3b8;
+    font-weight: 600;
+  }
+</style>
