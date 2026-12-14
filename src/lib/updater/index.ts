@@ -1,8 +1,8 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 
-export const APP_VERSION = '3.7.3';
-export const APP_VERSION_CODE = 23;
+export const APP_VERSION = '3.7.4';
+export const APP_VERSION_CODE = 24;
 export const DEFAULT_UPDATE_SERVER = 'https://uax.skrifna.uk';
 
 const KEY_AUTO_CHECK = 'uax_auto_update_enabled';

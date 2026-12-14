@@ -1,6 +1,10 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { getCache, setCache } from '../db/uax-db';
-import { downloadAulaFileAuthenticated } from '../api';
+import {
+  downloadAulaFileAuthenticated,
+  downloadAulaWatchFileAuthenticated,
+  type AulaFileDownloadResult,
+} from '../api';
 
 interface UaxFilesPluginInterface {
   saveFile(options: {
@@ -168,12 +172,10 @@ export async function checkDeviceFile(
   };
 }
 
-export async function downloadAndStoreDeviceFile(
-  fileUrl: string,
-  filename: string
+async function persistDownloadedFile(
+  dl: AulaFileDownloadResult,
+  safeName: string
 ): Promise<DeviceFileState & { sizeBytes: number; blobUrl: string; savedToDevice: boolean }> {
-  const safeName = sanitizeFileName(filename);
-  const dl = await downloadAulaFileAuthenticated(fileUrl, safeName);
   const mime =
     dl.mimeType && dl.mimeType !== 'application/octet-stream'
       ? dl.mimeType
@@ -214,6 +216,24 @@ export async function downloadAndStoreDeviceFile(
     blobUrl: dl.blobUrl,
     savedToDevice,
   };
+}
+
+export async function downloadAndStoreDeviceFile(
+  fileUrl: string,
+  filename: string
+): Promise<DeviceFileState & { sizeBytes: number; blobUrl: string; savedToDevice: boolean }> {
+  const safeName = sanitizeFileName(filename);
+  const dl = await downloadAulaFileAuthenticated(fileUrl, safeName);
+  return persistDownloadedFile(dl, safeName);
+}
+
+export async function downloadAndStoreWatchFile(
+  watchId: string,
+  filename: string
+): Promise<DeviceFileState & { sizeBytes: number; blobUrl: string; savedToDevice: boolean }> {
+  const safeName = sanitizeFileName(filename);
+  const dl = await downloadAulaWatchFileAuthenticated(watchId, safeName);
+  return persistDownloadedFile(dl, safeName);
 }
 
 function triggerBrowserDownload(blobUrl: string, filename: string): void {

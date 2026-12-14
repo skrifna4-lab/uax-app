@@ -482,16 +482,39 @@ export interface AulaSubmitAssignmentResponse {
   original: string;
 }
 
+export interface AulaWatchQueuedFile {
+  name: string;
+  size_bytes?: number;
+  mime?: string;
+}
+
 export interface AulaWatchItem {
   id: string;
   course_id: number;
   activity_id: number;
   course?: string;
   title?: string;
-  state: 'watching' | 'submitting' | 'submitted' | 'expired' | 'cancelled' | 'error';
+  url?: string;
+  source?: 'app' | 'mcp';
+  file_names?: string[];
+  files?: AulaWatchQueuedFile[];
+  can_download?: boolean;
+  state:
+    | 'watching'
+    | 'submitting'
+    | 'sent'
+    | 'submitted'
+    | 'review'
+    | 'already_submitted'
+    | 'expired'
+    | 'cancelled'
+    | 'session_expired'
+    | 'error';
+  message?: string;
   checks?: number;
   created_at?: number;
   expires_at?: number;
+  last_checked_at?: number;
 }
 
 export interface AulaGeneralNotificationsResponse {
@@ -1153,8 +1176,8 @@ function base64ToBlob(base64: string, mimeType: string): Blob {
   return new Blob([bytes], { type: mimeType });
 }
 
-export async function downloadAulaFileAuthenticated(
-  fileUrl: string,
+async function downloadAuthenticatedBinary(
+  endpointPath: string,
   fallbackName = 'archivo.pdf'
 ): Promise<AulaFileDownloadResult> {
   const baseUrl = await getApiBaseUrl();
@@ -1163,7 +1186,7 @@ export async function downloadAulaFileAuthenticated(
     throw new UaxApiError('Inicia sesión primero para descargar archivos de Moodle.', 401);
   }
 
-  const endpoint = `${baseUrl}/api/v1/aula/file?url=${encodeURIComponent(fileUrl)}`;
+  const endpoint = `${baseUrl}${endpointPath}`;
   const safeFallback = fallbackName.replace(/[^A-Za-z0-9._-]/g, '_') || 'archivo.pdf';
 
   if (Capacitor.isNativePlatform()) {
@@ -1224,6 +1247,26 @@ export async function downloadAulaFileAuthenticated(
   };
 }
 
+export async function downloadAulaFileAuthenticated(
+  fileUrl: string,
+  fallbackName = 'archivo.pdf'
+): Promise<AulaFileDownloadResult> {
+  return downloadAuthenticatedBinary(
+    `/api/v1/aula/file?url=${encodeURIComponent(fileUrl)}`,
+    fallbackName
+  );
+}
+
+export async function downloadAulaWatchFileAuthenticated(
+  watchId: string,
+  filename = 'archivo.pdf'
+): Promise<AulaFileDownloadResult> {
+  return downloadAuthenticatedBinary(
+    `/api/v1/aula/watch/${encodeURIComponent(watchId)}/file?name=${encodeURIComponent(filename)}`,
+    filename
+  );
+}
+
 export async function listAulaWatches() {
   return uaxRequest<{ ok: true; watches?: AulaWatchItem[]; items?: AulaWatchItem[] }>(
     '/api/v1/aula/watch',
@@ -1234,7 +1277,7 @@ export async function listAulaWatches() {
 export async function createAulaWatch(payload: {
   course_id: number;
   activity_id: number;
-  files: Array<{ name: string; data: string }>;
+  files: Array<{ name: string; data: string; mime?: string }>;
   confirmed: true;
 }) {
   return uaxRequest<{ ok: true; watch?: AulaWatchItem }>('/api/v1/aula/watch', {

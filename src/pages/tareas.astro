@@ -134,8 +134,38 @@ import { RECENT_TASKS } from '../lib/api';
     for (const w of active) {
       const row = document.createElement('div');
       row.className = 'watch-row';
-      const info = document.createElement('span');
-      info.textContent = `${w.title || `Actividad #${w.activity_id}`} (${w.checks ?? 0} chequeos)`;
+
+      const infoWrap = document.createElement('div');
+      infoWrap.className = 'watch-row__info';
+
+      const titleLine = document.createElement('strong');
+      const srcBadge = w.source === 'mcp' ? 'IA MCP' : 'App';
+      titleLine.textContent = `${w.title || `Actividad #${w.activity_id}`} · ${srcBadge}`;
+
+      const subLine = document.createElement('small');
+      const fNames = (w.files?.map((f) => f.name) || w.file_names || []).join(', ');
+      subLine.textContent = `${fNames || 'Archivo en cola'} · ${w.checks ?? 0} chequeos${
+        w.state === 'submitting' ? ' · Subiendo...' : ' · En espera'
+      }`;
+
+      infoWrap.appendChild(titleLine);
+      infoWrap.appendChild(subLine);
+
+      const btnsWrap = document.createElement('div');
+      btnsWrap.className = 'watch-row__btns';
+
+      const viewLink = document.createElement('a');
+      const q = new URLSearchParams({
+        courseId: String(w.course_id),
+        cmid: String(w.activity_id),
+        type: 'assign',
+        title: w.title || `Tarea #${w.activity_id}`,
+        courseName: w.course || 'Aula Virtual UAC',
+      });
+      viewLink.href = routePath(`/actividad?${q.toString()}`);
+      viewLink.className = 'watch-row__view';
+      viewLink.textContent = 'Ver archivo';
+
       const cancelBtn = document.createElement('button');
       cancelBtn.type = 'button';
       cancelBtn.textContent = 'Cancelar';
@@ -144,8 +174,12 @@ import { RECENT_TASKS } from '../lib/api';
         await refreshWatches();
         window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Vigilancia cancelada' }));
       });
-      row.appendChild(info);
-      row.appendChild(cancelBtn);
+
+      btnsWrap.appendChild(viewLink);
+      btnsWrap.appendChild(cancelBtn);
+
+      row.appendChild(infoWrap);
+      row.appendChild(btnsWrap);
       watchesList.appendChild(row);
     }
   }
@@ -475,13 +509,56 @@ import { RECENT_TASKS } from '../lib/api';
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 10px;
     font-size: 0.74rem;
     color: #dbeafe;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.45);
+  }
+
+  :global(.watch-row__info) {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  :global(.watch-row__info strong) {
+    font-size: 0.76rem;
+    color: #f8fafc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :global(.watch-row__info small) {
+    font-size: 0.68rem;
+    color: #93c5fd;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :global(.watch-row__btns) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  :global(.watch-row__view) {
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: rgba(59, 130, 246, 0.25);
+    color: #dbeafe;
+    font-weight: 700;
+    font-size: 0.7rem;
   }
 
   :global(.watch-row button) {
-    padding: 4px 9px;
+    padding: 5px 10px;
     border-radius: 8px;
     background: rgba(239, 68, 68, 0.2);
     color: #fca5a5;
