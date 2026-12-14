@@ -1787,7 +1787,7 @@ import { routePath } from '../lib/routes';
           : null;
       const allWatches =
         watchesRes.status === 'fulfilled'
-          ? watchesRes.value.data.watches || watchesRes.value.data.items || []
+          ? watchesRes.value?.watches || watchesRes.value?.items || []
           : [];
       const matchingWatches = allWatches.filter(
         (w) => Number(w.course_id) === courseId && Number(w.activity_id) === cmid
