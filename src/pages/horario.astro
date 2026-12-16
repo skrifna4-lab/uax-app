@@ -24,16 +24,35 @@ import { COURSES } from '../lib/api';
 
   <p id="uax-sch-meta" class="sch-meta" hidden></p>
 
+  <div id="uax-erp-reauth-banner" class="uax-erp-reauth-banner" hidden>
+    <div class="uax-erp-reauth-banner__left">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+        <line x1="12" y1="9" x2="12" y2="13" />
+        <line x1="12" y1="17" x2="12.01" y2="17" />
+      </svg>
+      <div>
+        <strong>Sesión ERP UAC vencida</strong>
+        <span id="uax-erp-reauth-msg">Reconecta en 1 toque para actualizar tu horario.</span>
+      </div>
+    </div>
+    <button type="button" id="uax-erp-reauth-btn" class="uax-erp-reauth-btn">Reconectar ERP</button>
+  </div>
+
   <div id="uax-schedule-list" class="schedule-list"></div>
 </BaseLayout>
 
 <script>
   import { COURSES, getErpSchedule, hasCachedKey, isAuthenticated, type ErpScheduleClass } from '../lib/api';
+  import { reconnectErpQuick } from '../lib/auth/erp-reconnect';
   import { playNextClassFromPack } from '../lib/tts';
 
   const listEl = document.getElementById('uax-schedule-list');
   const metaEl = document.getElementById('uax-sch-meta');
   const refreshBtn = document.getElementById('uax-sch-refresh') as HTMLButtonElement | null;
+  const reauthBanner = document.getElementById('uax-erp-reauth-banner');
+  const reauthMsg = document.getElementById('uax-erp-reauth-msg');
+  const reauthBtn = document.getElementById('uax-erp-reauth-btn') as HTMLButtonElement | null;
 
   let allClasses: ErpScheduleClass[] = [];
   let selectedDay = 'all';
@@ -131,26 +150,58 @@ import { COURSES } from '../lib/api';
 
     if (refreshBtn) refreshBtn.disabled = true;
     try {
-      const { data, fromCache } = await getErpSchedule({ refresh: forceRefresh });
+      const { data, fromCache, refreshError } = await getErpSchedule({ refresh: forceRefresh });
       allClasses = data.classes || [];
-      if (metaEl) {
-        metaEl.hidden = false;
-        metaEl.textContent = `Semestre ${data.semester || 'actual'} · ${allClasses.length} sesiones${fromCache ? ' (caché)' : ''}`;
+      if (refreshError) {
+        if (reauthBanner) reauthBanner.hidden = false;
+        if (reauthMsg) reauthMsg.textContent = refreshError.message;
+        if (metaEl) {
+          metaEl.hidden = false;
+          metaEl.textContent = `Semestre ${data.semester || 'actual'} · ${allClasses.length} sesiones (caché anterior)`;
+        }
+      } else {
+        if (reauthBanner) reauthBanner.hidden = true;
+        if (metaEl) {
+          metaEl.hidden = false;
+          metaEl.textContent = `Semestre ${data.semester || 'actual'} · ${allClasses.length} sesiones${fromCache ? ' (caché)' : ''}`;
+        }
       }
       renderSchedule();
     } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo cargar el horario';
+      if (reauthBanner) reauthBanner.hidden = false;
+      if (reauthMsg) reauthMsg.textContent = msg;
       if (forceRefresh) {
-        window.dispatchEvent(
-          new CustomEvent('uax:toast', {
-            detail: err instanceof Error ? err.message : 'No se pudo cargar el horario',
-          })
-        );
+        window.dispatchEvent(new CustomEvent('uax:toast', { detail: msg }));
       }
     } finally {
       setLoading(false);
       if (refreshBtn) refreshBtn.disabled = false;
     }
   }
+
+  reauthBtn?.addEventListener('click', async () => {
+    if (!reauthBtn) return;
+    reauthBtn.disabled = true;
+    reauthBtn.textContent = 'Conectando...';
+    try {
+      await reconnectErpQuick((txt) => {
+        if (reauthMsg) reauthMsg.textContent = txt;
+      });
+      if (reauthBanner) reauthBanner.hidden = true;
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'ERP reconectado ✓ Actualizando horario...' }));
+      await loadSchedule(true);
+    } catch (err) {
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: err instanceof Error ? err.message : 'No se pudo reconectar ERP',
+        })
+      );
+    } finally {
+      reauthBtn.disabled = false;
+      reauthBtn.textContent = 'Reconectar ERP';
+    }
+  });
 
   document.querySelectorAll<HTMLButtonElement>('.sch-day').forEach((btn) => {
     btn.addEventListener('click', () => {

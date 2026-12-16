@@ -16,6 +16,21 @@ import ModuleBanner from '../components/ModuleBanner.astro';
     <button type="button" id="uax-att-refresh">↻ Actualizar</button>
   </div>
 
+  <div id="uax-erp-reauth-banner" class="uax-erp-reauth-banner" hidden>
+    <div class="uax-erp-reauth-banner__left">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+        <line x1="12" y1="9" x2="12" y2="13" />
+        <line x1="12" y1="17" x2="12.01" y2="17" />
+      </svg>
+      <div>
+        <strong>Sesión ERP UAC vencida</strong>
+        <span id="uax-erp-reauth-msg">Reconecta en 1 toque para actualizar tu asistencia.</span>
+      </div>
+    </div>
+    <button type="button" id="uax-erp-reauth-btn" class="uax-erp-reauth-btn">Reconectar ERP</button>
+  </div>
+
   <div id="uax-att-list" class="att-list">
     <article class="att-card att-card--skeleton" aria-hidden="true">
       <div class="sk-line sk-w60"></div>
@@ -32,11 +47,15 @@ import ModuleBanner from '../components/ModuleBanner.astro';
 
 <script>
   import { getErpAttendance, isAuthenticated, type ErpAttendanceCourse } from '../lib/api';
+  import { reconnectErpQuick } from '../lib/auth/erp-reconnect';
 
   const listEl = document.getElementById('uax-att-list');
   const metaEl = document.getElementById('uax-att-meta');
   const semSelect = document.getElementById('uax-att-semester') as HTMLSelectElement | null;
   const refreshBtn = document.getElementById('uax-att-refresh') as HTMLButtonElement | null;
+  const reauthBanner = document.getElementById('uax-erp-reauth-banner');
+  const reauthMsg = document.getElementById('uax-erp-reauth-msg');
+  const reauthBtn = document.getElementById('uax-erp-reauth-btn') as HTMLButtonElement | null;
 
   let currentSemester = '';
 
@@ -208,23 +227,33 @@ import ModuleBanner from '../components/ModuleBanner.astro';
     }
 
     try {
-      const { data } = await getErpAttendance({
+      const { data, refreshError } = await getErpAttendance({
         semester: semester || currentSemester || undefined,
         refresh: forceRefresh,
       });
       currentSemester = data.semester || currentSemester;
       syncSemesterSelect(data.semesters, currentSemester);
-      if (metaEl) {
-        metaEl.textContent = `Semestre ${data.semester || 'actual'} · ${(data.courses || []).length} cursos (ERP en vivo)`;
+      const courses = data.courses || [];
+      if (refreshError) {
+        if (reauthBanner) reauthBanner.hidden = false;
+        if (reauthMsg) reauthMsg.textContent = refreshError.message;
+        if (metaEl) {
+          metaEl.textContent = `Semestre ${data.semester || 'actual'} · ${courses.length} cursos (caché anterior)`;
+        }
+      } else {
+        if (reauthBanner) reauthBanner.hidden = true;
+        if (metaEl) {
+          metaEl.textContent = `Semestre ${data.semester || 'actual'} · ${courses.length} cursos (ERP en vivo)`;
+        }
       }
-      renderAttendance(data.courses || []);
+      renderAttendance(courses);
     } catch (err) {
-      if (metaEl) metaEl.textContent = 'No se pudo sincronizar asistencia con ERP';
-      window.dispatchEvent(
-        new CustomEvent('uax:toast', {
-          detail: err instanceof Error ? err.message : 'No se pudo cargar asistencia',
-        })
-      );
+      const msg = err instanceof Error ? err.message : 'No se pudo cargar asistencia';
+      if (metaEl) metaEl.textContent = 'Sesión ERP requiere reconexión';
+      if (reauthBanner) reauthBanner.hidden = false;
+      if (reauthMsg) reauthMsg.textContent = msg;
+      renderAttendance([]);
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: msg }));
     } finally {
       if (refreshBtn) {
         refreshBtn.disabled = false;
@@ -232,6 +261,29 @@ import ModuleBanner from '../components/ModuleBanner.astro';
       }
     }
   }
+
+  reauthBtn?.addEventListener('click', async () => {
+    if (!reauthBtn) return;
+    reauthBtn.disabled = true;
+    reauthBtn.textContent = 'Conectando...';
+    try {
+      await reconnectErpQuick((txt) => {
+        if (reauthMsg) reauthMsg.textContent = txt;
+      });
+      if (reauthBanner) reauthBanner.hidden = true;
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'ERP reconectado ✓ Actualizando asistencia...' }));
+      await loadAttendance(true);
+    } catch (err) {
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: err instanceof Error ? err.message : 'No se pudo reconectar ERP',
+        })
+      );
+    } finally {
+      reauthBtn.disabled = false;
+      reauthBtn.textContent = 'Reconectar ERP';
+    }
+  });
 
   semSelect?.addEventListener('change', () => {
     currentSemester = semSelect.value;

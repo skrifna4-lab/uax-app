@@ -1,6 +1,6 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
-import { deleteCache, getCache, setCache } from '../db/uax-db';
+import { clearCacheNamespace, deleteCache, getCache, setCache } from '../db/uax-db';
 import { loadUaxState, saveUaxState } from '../storage';
 import {
   getApiBaseUrl,
@@ -1363,6 +1363,14 @@ export async function getErpSchedule(options?: {
       onRevalidate: options?.onRevalidate,
     }
   );
+}
+
+export async function clearErpLocalCache() {
+  try {
+    await clearCacheNamespace('erp');
+  } catch {
+    // Ignorar fallo limpiando caché local
+  }
 }
 
 export async function getErpGrades(options?: { semester?: string; refresh?: boolean }) {

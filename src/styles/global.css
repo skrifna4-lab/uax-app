@@ -273,6 +273,65 @@ a {
   flex-shrink: 0;
 }
 
+.uax-erp-reauth-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.36);
+  color: #fde68a;
+}
+
+.uax-erp-reauth-banner[hidden] {
+  display: none;
+}
+
+.uax-erp-reauth-banner__left {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.uax-erp-reauth-banner__left svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #fbbf24;
+}
+
+.uax-erp-reauth-banner__left strong {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #fef3c7;
+}
+
+.uax-erp-reauth-banner__left span {
+  display: block;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: #fde68a;
+}
+
+.uax-erp-reauth-btn {
+  flex-shrink: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #2c6af6, #4952e6);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.uax-erp-reauth-btn:disabled {
+  opacity: 0.6;
+}
+
 /* Animaciones */
 @keyframes spin {
   to {

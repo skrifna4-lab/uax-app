@@ -253,6 +253,27 @@ function fetchAndCacheSingleFlight<T>(
   return p;
 }
 
+export interface CachedGetResult<T> {
+  data: T;
+  fromCache: boolean;
+  stale: boolean;
+  refreshError?: {
+    status: number;
+    code?: string;
+    message: string;
+  };
+}
+
+function toRefreshErrorInfo(err: unknown): { status: number; code?: string; message: string } {
+  if (err instanceof UaxApiError) {
+    return { status: err.status, code: err.code, message: err.message };
+  }
+  return {
+    status: 0,
+    message: err instanceof Error ? err.message : 'Error consultando el servidor',
+  };
+}
+
 export async function uaxCachedGet<T>(
   cacheKey: string,
   path: string,
@@ -265,7 +286,7 @@ export async function uaxCachedGet<T>(
     staleWhileRevalidate?: boolean;
     onRevalidate?: (freshData: T) => void;
   }
-): Promise<{ data: T; fromCache: boolean; stale: boolean }> {
+): Promise<CachedGetResult<T>> {
   const isOffline = isDeviceOffline();
 
   if (isOffline) {
@@ -285,7 +306,12 @@ export async function uaxCachedGet<T>(
     } catch (err) {
       const backup = await getCache<T>(cacheKey, { allowExpired: true });
       if (backup) {
-        return { data: backup.data, fromCache: true, stale: true };
+        return {
+          data: backup.data,
+          fromCache: true,
+          stale: true,
+          refreshError: toRefreshErrorInfo(err),
+        };
       }
       throw err;
     }
@@ -316,7 +342,12 @@ export async function uaxCachedGet<T>(
   } catch (err) {
     const stale = await getCache<T>(cacheKey, { allowExpired: true });
     if (stale) {
-      return { data: stale.data, fromCache: true, stale: true };
+      return {
+        data: stale.data,
+        fromCache: true,
+        stale: true,
+        refreshError: toRefreshErrorInfo(err),
+      };
     }
     throw err;
   }
