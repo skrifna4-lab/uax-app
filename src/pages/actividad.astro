@@ -3281,10 +3281,11 @@ import { routePath } from '../lib/routes';
   }
 
   .uax-sheet--tall {
-    max-height: 85dvh;
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 28px);
     display: flex;
     flex-direction: column;
     gap: 12px;
+    overflow: hidden;
   }
 
   .fp-head {
@@ -3292,6 +3293,7 @@ import { routePath } from '../lib/routes';
     align-items: flex-start;
     justify-content: space-between;
     gap: 10px;
+    flex-shrink: 0;
   }
 
   .fp-tag {
@@ -3318,9 +3320,9 @@ import { routePath } from '../lib/routes';
 
   .fp-body {
     flex: 1;
-    min-height: 200px;
-    max-height: 55dvh;
+    min-height: 0;
     overflow: auto;
+    overscroll-behavior: contain;
     display: flex;
     flex-direction: column;
     gap: 8px;

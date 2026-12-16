@@ -84,12 +84,25 @@ const CAREER_CHIPS = [
   <!-- Modal Detalle Convocatoria (Ver más) -->
   <div id="uax-bl-detail-modal" class="uax-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="uax-bld-title">
     <div class="uax-sheet uax-sheet--tall bl-detail-sheet">
+      <div class="bl-d-handle" aria-hidden="true"></div>
       <div class="bl-dhead">
         <div class="bl-dhead__titles">
           <span id="uax-bld-company" class="bl-dhead__kicker">Empresa</span>
           <h2 id="uax-bld-title" class="bl-dhead__title">Convocatoria</h2>
         </div>
         <button type="button" id="uax-bld-close" class="bl-dhead__close" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div id="uax-bld-banner" class="bl-d-banner" aria-hidden="true">
+        <img id="uax-bld-banner-img" class="bl-d-banner__img" alt="" hidden />
+        <div class="bl-d-banner__fallback">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+        </div>
+        <div class="bl-d-banner__scrim"></div>
+        <div class="bl-d-banner__pills">
+          <span id="uax-bld-banner-date" class="bl-date-badge">Reciente</span>
+          <span id="uax-bld-banner-level" class="bl-level-badge">Pregrado</span>
+        </div>
       </div>
 
       <div id="uax-bld-body" class="bl-dbody"></div>
@@ -281,25 +294,41 @@ const CAREER_CHIPS = [
       }
     };
 
-    const renderDetailModal = (detail: BolsaLaboralDetail) => {
+    const renderDetailModal = (detail: BolsaLaboralDetail, fallbackJob?: BolsaLaboralItem) => {
       if (!modal || !modalBody) return;
       if (modalCompany) modalCompany.textContent = detail.company || 'Bolsa Laboral UAC';
       if (modalTitle) modalTitle.textContent = detail.title;
 
-      modalBody.innerHTML = '';
-
-      if (detail.cover_image) {
-        const hero = document.createElement('img');
-        hero.src = detail.cover_image;
-        hero.alt = detail.title;
-        hero.className = 'bl-d-cover';
-        modalBody.appendChild(hero);
+      const bannerImg = document.getElementById('uax-bld-banner-img') as HTMLImageElement | null;
+      const bannerDate = document.getElementById('uax-bld-banner-date');
+      const bannerLevel = document.getElementById('uax-bld-banner-level');
+      const coverSrc = detail.cover_image || fallbackJob?.cover_image || '';
+      if (bannerImg) {
+        if (coverSrc) {
+          bannerImg.src = coverSrc;
+          bannerImg.alt = detail.title;
+          bannerImg.hidden = false;
+          bannerImg.onerror = () => {
+            bannerImg.hidden = true;
+          };
+        } else {
+          bannerImg.hidden = true;
+        }
       }
+      if (bannerDate) bannerDate.textContent = detail.published_label || detail.published_date || 'Reciente';
+      if (bannerLevel) bannerLevel.textContent = detail.study_level || 'Pregrado';
+
+      modalBody.innerHTML = '';
+      modalBody.scrollTop = 0;
 
       const careerBox = document.createElement('div');
       careerBox.className = `bl-career-pill ${matchesUserCareer(detail) ? 'bl-career-pill--match' : ''}`;
       careerBox.textContent = buildCareerBannerText(detail);
       modalBody.appendChild(careerBox);
+
+      const cleanDeadline = detail.deadline
+        ? detail.deadline.split(/\s+(?:los interesados|para postular|enviar\s+cv|remitir\s+su|vacantes?)\b/i)[0].trim()
+        : '';
 
       const tagsWrap = document.createElement('div');
       tagsWrap.className = 'bl-d-tags';
@@ -307,7 +336,7 @@ const CAREER_CHIPS = [
         detail.published_label ? `Publicado: ${detail.published_label}` : '',
         detail.location ? `Lugar: ${detail.location}` : '',
         detail.salary ? `Compensación: ${detail.salary}` : '',
-        detail.deadline ? `Postulación hasta: ${detail.deadline}` : '',
+        cleanDeadline ? `Postulación hasta: ${cleanDeadline}` : '',
       ].filter(Boolean);
       for (const mt of metaTags) {
         const tag = document.createElement('span');
@@ -316,6 +345,38 @@ const CAREER_CHIPS = [
         tagsWrap.appendChild(tag);
       }
       if (metaTags.length > 0) modalBody.appendChild(tagsWrap);
+
+      const hasStructuredSections =
+        (detail.requirements?.length || 0) +
+          (detail.functions?.length || 0) +
+          (detail.benefits?.length || 0) >
+        0;
+
+      if (detail.plain_body || detail.summary) {
+        let introText = (detail.plain_body || detail.summary || '').trim();
+        if (hasStructuredSections && detail.plain_body) {
+          const cutIdx = detail.plain_body.search(
+            /\b(?:requisitos|funciones|actividades|beneficios|ofrecen|postulaci[oó]n\s*\()/i
+          );
+          if (cutIdx > 30) {
+            introText = detail.plain_body.slice(0, cutIdx).trim();
+          } else if (detail.summary) {
+            introText = detail.summary.trim();
+          }
+        }
+        if (introText) {
+          const sec = document.createElement('div');
+          sec.className = 'bl-d-sec';
+          const h = document.createElement('h3');
+          h.textContent = hasStructuredSections ? 'Acerca de la convocatoria' : 'Descripción completa';
+          const p = document.createElement('p');
+          p.className = 'bl-d-plain';
+          p.textContent = introText;
+          sec.appendChild(h);
+          sec.appendChild(p);
+          modalBody.appendChild(sec);
+        }
+      }
 
       const addSection = (heading: string, rows: string[]) => {
         if (!rows || rows.length === 0) return;
@@ -337,19 +398,6 @@ const CAREER_CHIPS = [
       addSection('Requisitos', detail.requirements);
       addSection('Funciones', detail.functions);
       addSection('Beneficios / Ofrecen', detail.benefits);
-
-      if (detail.plain_body) {
-        const sec = document.createElement('div');
-        sec.className = 'bl-d-sec';
-        const h = document.createElement('h3');
-        h.textContent = 'Descripción completa';
-        const p = document.createElement('p');
-        p.className = 'bl-d-plain';
-        p.textContent = detail.plain_body;
-        sec.appendChild(h);
-        sec.appendChild(p);
-        modalBody.appendChild(sec);
-      }
 
       const contactWrap = document.createElement('div');
       contactWrap.className = 'bl-d-contacts';
@@ -398,13 +446,33 @@ const CAREER_CHIPS = [
       if (!modal || !modalBody) return;
       if (modalCompany) modalCompany.textContent = job.company || 'Bolsa Laboral UAC';
       if (modalTitle) modalTitle.textContent = job.title;
+
+      const bannerImg = document.getElementById('uax-bld-banner-img') as HTMLImageElement | null;
+      const bannerDate = document.getElementById('uax-bld-banner-date');
+      const bannerLevel = document.getElementById('uax-bld-banner-level');
+      if (bannerImg) {
+        if (job.cover_image) {
+          bannerImg.src = job.cover_image;
+          bannerImg.alt = job.title;
+          bannerImg.hidden = false;
+          bannerImg.onerror = () => {
+            bannerImg.hidden = true;
+          };
+        } else {
+          bannerImg.hidden = true;
+        }
+      }
+      if (bannerDate) bannerDate.textContent = job.published_label || job.published_date || 'Reciente';
+      if (bannerLevel) bannerLevel.textContent = job.study_level || 'Pregrado';
+
       modalBody.innerHTML = '<div class="bl-d-loading">Cargando ficha completa...</div>';
+      modalBody.scrollTop = 0;
       modal.classList.add('is-open');
 
       try {
         const res = await getBolsaLaboralDetail(job.slug);
         if (res.data?.job) {
-          renderDetailModal(res.data.job);
+          renderDetailModal(res.data.job, job);
         }
       } catch (err) {
         modalBody.innerHTML = `<p class="bl-d-plain">${
@@ -848,12 +916,25 @@ const CAREER_CHIPS = [
   }
 
   /* Sheet Detalle */
+  .bl-detail-sheet {
+    gap: 10px;
+  }
+
+  .bl-d-handle {
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+    margin: -4px auto 2px;
+    flex-shrink: 0;
+  }
+
   .bl-dhead {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 10px;
-    margin-bottom: 12px;
+    flex-shrink: 0;
   }
 
   .bl-dhead__kicker {
@@ -865,10 +946,11 @@ const CAREER_CHIPS = [
   }
 
   .bl-dhead__title {
-    font-size: 1.04rem;
+    font-size: 1.02rem;
     font-weight: 800;
     color: #ffffff;
     margin-top: 2px;
+    line-height: 1.25;
   }
 
   .bl-dhead__close {
@@ -880,20 +962,73 @@ const CAREER_CHIPS = [
     flex-shrink: 0;
   }
 
+  .bl-d-banner {
+    position: relative;
+    height: 126px;
+    flex-shrink: 0;
+    border-radius: 16px;
+    overflow: hidden;
+    background: linear-gradient(135deg, rgba(44, 106, 246, 0.42), rgba(15, 23, 42, 0.92));
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .bl-d-banner__img {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .bl-d-banner__img[hidden] {
+    display: none;
+  }
+
+  .bl-d-banner__fallback {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    color: rgba(255, 255, 255, 0.45);
+  }
+
+  .bl-d-banner__scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    background: linear-gradient(180deg, rgba(6, 10, 24, 0.05) 35%, rgba(6, 10, 24, 0.72) 100%);
+    pointer-events: none;
+  }
+
+  .bl-d-banner__pills {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 8px;
+    z-index: 4;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  @media (max-height: 700px) {
+    .bl-d-banner {
+      height: 102px;
+    }
+  }
+
   .bl-dbody {
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding-bottom: 12px;
-  }
-
-  :global(.bl-d-cover) {
-    width: 100%;
-    height: 170px;
-    object-fit: cover;
-    border-radius: 14px;
+    padding-bottom: 10px;
   }
 
   :global(.bl-d-tags) {

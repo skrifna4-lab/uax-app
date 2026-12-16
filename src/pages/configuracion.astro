@@ -2126,7 +2126,8 @@ import { routePath } from '../lib/routes';
     justify-content: center;
     background: rgba(4, 7, 18, 0.72);
     backdrop-filter: blur(8px);
-    padding: 0;
+    padding: calc(var(--safe-top) + 12px) 0 0;
+    overflow: hidden;
   }
 
   .cfg-sheet-backdrop[hidden] {
@@ -2140,7 +2141,7 @@ import { routePath } from '../lib/routes';
   .cfg-sheet {
     width: 100%;
     max-width: 480px;
-    max-height: 88dvh;
+    max-height: calc(100dvh - var(--safe-top) - 12px);
     border-radius: 28px 28px 0 0;
     padding: 10px 16px calc(22px + var(--safe-bottom));
     background: #10172b;
@@ -2148,7 +2149,7 @@ import { routePath } from '../lib/routes';
     display: flex;
     flex-direction: column;
     gap: 12px;
-    overflow-y: auto;
+    overflow: hidden;
     animation: sheetUp 0.22s var(--ease-smooth) forwards;
   }
 
@@ -2194,8 +2195,14 @@ import { routePath } from '../lib/routes';
   }
 
   .cfg-sheet-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
     display: flex;
     flex-direction: column;
     gap: 12px;
+    padding-bottom: 6px;
   }
 </style>

@@ -245,7 +245,8 @@ import { routePath } from '../lib/routes';
     display: none;
     align-items: center;
     justify-content: center;
-    padding: 18px;
+    padding: calc(var(--safe-top) + 16px) 16px calc(var(--safe-bottom) + 16px);
+    overflow: hidden;
   }
 
   .upd-modal-backdrop[hidden] {
@@ -259,6 +260,8 @@ import { routePath } from '../lib/routes';
   .upd-modal-card {
     width: 100%;
     max-width: 360px;
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 32px);
+    overflow-y: auto;
     border-radius: 26px;
     padding: 18px;
     background: rgba(16, 22, 42, 0.94);

@@ -1375,9 +1375,10 @@ const { context = 'config', section = 'all' } = Astro.props;
     display: none;
     align-items: center;
     justify-content: center;
-    padding: 14px;
+    padding: calc(var(--safe-top) + 14px) 14px calc(var(--safe-bottom) + 14px);
     background: rgba(4, 7, 18, 0.86);
     backdrop-filter: blur(10px);
+    overflow: hidden;
   }
 
   .avp-preview-modal.is-open {
@@ -1387,7 +1388,8 @@ const { context = 'config', section = 'all' } = Astro.props;
   .avp-preview-chrome {
     width: 100%;
     max-width: 410px;
-    max-height: 92dvh;
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 28px);
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -1860,9 +1862,10 @@ const { context = 'config', section = 'all' } = Astro.props;
     display: none;
     align-items: center;
     justify-content: center;
-    padding: 16px;
+    padding: calc(var(--safe-top) + 14px) 16px calc(var(--safe-bottom) + 14px);
     background: rgba(4, 7, 18, 0.84);
     backdrop-filter: blur(10px);
+    overflow: hidden;
   }
 
   .wp-crop-backdrop[hidden] {
@@ -1876,6 +1879,8 @@ const { context = 'config', section = 'all' } = Astro.props;
   .wp-crop-modal {
     width: 100%;
     max-width: 360px;
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 28px);
+    overflow-y: auto;
     border-radius: 26px;
     padding: 16px;
     background: #10172b;
