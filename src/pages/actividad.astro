@@ -125,6 +125,7 @@ import { routePath } from '../lib/routes';
     type AulaActivityPreviewResponse,
     type AulaCourseGradeItem,
     type AulaRadarItem,
+    type AulaRubricCriterion,
     type AulaWatchItem,
   } from '../lib/api';
   import {
@@ -774,6 +775,9 @@ import { routePath } from '../lib/routes';
     );
     if (instrCard) rootEl.appendChild(instrCard);
 
+    const upRubricCard = buildRubricCard(assignment?.rubric);
+    if (upRubricCard) rootEl.appendChild(upRubricCard);
+
     let existingCard: HTMLDivElement | null = null;
     if (existingFiles.length > 0) {
       existingCard = document.createElement('div');
@@ -869,7 +873,12 @@ import { routePath } from '../lib/routes';
 
       <div class="imgpdf-trigger-row">
         <button type="button" id="uax-up-imgpdf-btn" class="act-btn act-btn--ghost imgpdf-trigger-btn">
-          📷 Unir imágenes a PDF (en secuencia)
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <circle cx="8.5" cy="10.5" r="1.5" />
+            <path d="m21 17-5-5-4 4-2-2-7 5" />
+          </svg>
+          <span>Unir imágenes a PDF (en secuencia)</span>
         </button>
       </div>
 
@@ -1138,6 +1147,89 @@ import { routePath } from '../lib/routes';
     });
   }
 
+  function splitGradeParts(rawGrade: string, fallbackMax = 20): { main: string; suffix: string } {
+    const clean = String(rawGrade || '').trim();
+    if (!clean || clean === '-') return { main: '—', suffix: `/ ${fallbackMax}` };
+    const slashMatch = clean.match(/^(.+?)\s*\/\s*(.+)$/);
+    if (slashMatch) {
+      return {
+        main: slashMatch[1].trim(),
+        suffix: `/ ${slashMatch[2].trim()}`,
+      };
+    }
+    return { main: clean, suffix: `/ ${fallbackMax}` };
+  }
+
+  function buildRubricCard(rubric?: AulaRubricCriterion[]): HTMLDivElement | null {
+    if (!Array.isArray(rubric) || rubric.length === 0) return null;
+    const card = document.createElement('div');
+    card.className = 'act-card act-rubric-card';
+    card.innerHTML = `
+      <div class="act-table-head">
+        <h3>Rúbrica de calificación</h3>
+        <span>${rubric.length} ${rubric.length === 1 ? 'criterio' : 'criterios'}</span>
+      </div>
+    `;
+
+    const list = document.createElement('div');
+    list.className = 'act-rubric-list';
+
+    for (const crit of rubric) {
+      const box = document.createElement('div');
+      box.className = 'act-rubric-crit';
+
+      const top = document.createElement('div');
+      top.className = 'act-rubric-crit__head';
+      const title = document.createElement('strong');
+      title.textContent = crit.criterion;
+      top.appendChild(title);
+      if (crit.max_points && crit.max_points > 0) {
+        const pts = document.createElement('span');
+        pts.className = 'act-chip-muted';
+        pts.textContent = `Máx. ${crit.max_points} pts`;
+        top.appendChild(pts);
+      }
+      box.appendChild(top);
+
+      if (Array.isArray(crit.levels) && crit.levels.length > 0) {
+        const lvGrid = document.createElement('div');
+        lvGrid.className = 'act-rubric-levels';
+        for (const lv of crit.levels) {
+          const lvEl = document.createElement('div');
+          lvEl.className = `act-rubric-level${lv.checked ? ' is-checked' : ''}`;
+          const sc = document.createElement('div');
+          sc.className = 'act-rubric-level__score';
+          sc.innerHTML = lv.checked
+            ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>${lv.score || ''} pts</span>`
+            : `<span>${lv.score || ''} pts</span>`;
+          const def = document.createElement('p');
+          def.textContent = lv.definition;
+          lvEl.appendChild(sc);
+          lvEl.appendChild(def);
+          lvGrid.appendChild(lvEl);
+        }
+        box.appendChild(lvGrid);
+      }
+
+      if (crit.remark) {
+        const rm = document.createElement('div');
+        rm.className = 'act-rubric-remark';
+        const lbl = document.createElement('span');
+        lbl.textContent = 'Observación del docente';
+        const txt = document.createElement('p');
+        txt.textContent = crit.remark;
+        rm.appendChild(lbl);
+        rm.appendChild(txt);
+        box.appendChild(rm);
+      }
+
+      list.appendChild(box);
+    }
+
+    card.appendChild(list);
+    return card;
+  }
+
   function formatRemainingWatchTime(expiresAtSec?: number): string {
     if (!expiresAtSec) return '12h activas';
     const remSec = Math.max(0, expiresAtSec - Math.floor(Date.now() / 1000));
@@ -1206,7 +1298,7 @@ import { routePath } from '../lib/routes';
                 : activeWatch?.state === 'submitting'
                   ? 'Enviando automáticamente...'
                   : activeWatch?.state === 'watching'
-                    ? 'Vigilando reapertura ⏳'
+                    ? 'Vigilando reapertura'
                     : statusVal
           }
         </span>
@@ -1226,6 +1318,7 @@ import { routePath } from '../lib/routes';
     rootEl.appendChild(hero);
 
     if (isGraded || gradedBy || feedbackComment || files.some((f) => f.kind === 'feedback')) {
+      const gradeParts = splitGradeParts(gradeVal, gradeItem?.grademax ?? 20);
       const gradeCard = document.createElement('div');
       gradeCard.className = 'act-card';
       gradeCard.innerHTML = `
@@ -1236,12 +1329,14 @@ import { routePath } from '../lib/routes';
           </div>
           <div class="act-grade-box">
             <strong></strong>
-            <span>/ ${gradeItem?.grademax ?? 20}</span>
+            <span></span>
           </div>
         </div>
       `;
       const gStrong = gradeCard.querySelector('.act-grade-box strong');
-      if (gStrong) gStrong.textContent = gradeVal || '—';
+      if (gStrong) gStrong.textContent = gradeParts.main;
+      const gSpan = gradeCard.querySelector('.act-grade-box span');
+      if (gSpan) gSpan.textContent = gradeParts.suffix;
 
       if (gradedBy || gradedAt) {
         const grader = document.createElement('div');
@@ -1299,6 +1394,9 @@ import { routePath } from '../lib/routes';
 
     const instrCard = buildInstructionsCard(assignment?.instructions || data.text || '', files);
     if (instrCard) rootEl.appendChild(instrCard);
+
+    const revRubricCard = buildRubricCard(assignment?.rubric);
+    if (revRubricCard) rootEl.appendChild(revRubricCard);
 
     const statusCard = document.createElement('div');
     statusCard.className = 'act-card act-table-card';
@@ -1492,13 +1590,20 @@ import { routePath } from '../lib/routes';
         const msgEl = liveCard.querySelector('#uax-watch-live-msg');
         if (msgEl) {
           msgEl.textContent =
-            activeWatch.message || 'Vigilando cada 12s si Moodle vuelve a habilitar la entrega.';
+            activeWatch.state === 'expired'
+              ? 'Vencieron las 12 horas de vigilancia automática.'
+              : activeWatch.message || 'Vigilando cada 12s si Moodle vuelve a habilitar la entrega.';
         }
         const metaEl = liveCard.querySelector('#uax-watch-live-meta');
         if (metaEl) {
-          metaEl.textContent = `${activeWatch.checks ?? 0} chequeos en vivo · ${formatRemainingWatchTime(
-            activeWatch.expires_at
-          )}`;
+          metaEl.textContent =
+            activeWatch.state === 'expired'
+              ? `${activeWatch.checks ?? 0} chequeos realizados · Ciclo finalizado`
+              : activeWatch.state === 'sent' || activeWatch.state === 'review'
+                ? `${activeWatch.checks ?? 0} chequeos realizados`
+                : `${activeWatch.checks ?? 0} chequeos en vivo · ${formatRemainingWatchTime(
+                    activeWatch.expires_at
+                  )}`;
         }
 
         const qWrap = liveCard.querySelector('#uax-watch-files-wrap');
@@ -1511,9 +1616,11 @@ import { routePath } from '../lib/routes';
           const qlbl = document.createElement('span');
           qlbl.className = 'act-sublabel';
           qlbl.textContent =
-            activeWatch.source === 'mcp'
-              ? 'Archivo(s) en cola subidos por IA (MCP)'
-              : 'Archivo(s) en cola esperando envío';
+            activeWatch.state === 'expired'
+              ? 'Archivo previo en esta vigilancia'
+              : activeWatch.source === 'mcp'
+                ? 'Archivo(s) en cola subidos por IA (MCP)'
+                : 'Archivo(s) en cola esperando envío';
           qWrap.appendChild(qlbl);
 
           for (const qf of queuedFiles) {
@@ -1572,25 +1679,25 @@ import { routePath } from '../lib/routes';
           const replaceBtn = document.createElement('button');
           replaceBtn.type = 'button';
           replaceBtn.className = 'act-btn act-btn--ghost';
-          replaceBtn.textContent = 'Reemplazar archivo';
+          replaceBtn.textContent = 'Editar entrega en cola';
 
           const cancelBtn = document.createElement('button');
           cancelBtn.type = 'button';
           cancelBtn.className = 'act-btn act-btn--danger';
-          cancelBtn.textContent = 'Cancelar vigilancia';
+          cancelBtn.textContent = 'Eliminar vigilancia';
           cancelBtn.addEventListener('click', async () => {
             cancelBtn.disabled = true;
-            cancelBtn.textContent = 'Cancelando...';
+            cancelBtn.textContent = 'Eliminando...';
             try {
               await cancelAulaWatch(activeWatch.id);
-              window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Vigilancia cancelada' }));
+              window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Vigilancia eliminada ✓' }));
               await loadActivityLive(true);
             } catch (err) {
               cancelBtn.disabled = false;
-              cancelBtn.textContent = 'Cancelar vigilancia';
+              cancelBtn.textContent = 'Eliminar vigilancia';
               window.dispatchEvent(
                 new CustomEvent('uax:toast', {
-                  detail: err instanceof Error ? err.message : 'No se pudo cancelar',
+                  detail: err instanceof Error ? err.message : 'No se pudo eliminar',
                 })
               );
             }
@@ -1602,10 +1709,10 @@ import { routePath } from '../lib/routes';
               const hidden = formCard.hasAttribute('hidden');
               if (hidden) {
                 formCard.removeAttribute('hidden');
-                replaceBtn.textContent = 'Ocultar formulario';
+                replaceBtn.textContent = 'Ocultar edición';
               } else {
                 formCard.setAttribute('hidden', '');
-                replaceBtn.textContent = 'Reemplazar archivo';
+                replaceBtn.textContent = 'Editar entrega en cola';
               }
             }
           });
@@ -1641,6 +1748,32 @@ import { routePath } from '../lib/routes';
               // Ignorar error puntual de red
             }
           }, 15_000);
+        } else {
+          const dismissRow = document.createElement('div');
+          dismissRow.className = 'act-watch-actions';
+          const dismissBtn = document.createElement('button');
+          dismissBtn.type = 'button';
+          dismissBtn.className = 'act-btn act-btn--danger';
+          dismissBtn.textContent = 'Eliminar registro';
+          dismissBtn.addEventListener('click', async () => {
+            dismissBtn.disabled = true;
+            dismissBtn.textContent = 'Eliminando...';
+            try {
+              await cancelAulaWatch(activeWatch.id);
+              window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Registro eliminado ✓' }));
+              await loadActivityLive(true);
+            } catch (err) {
+              dismissBtn.disabled = false;
+              dismissBtn.textContent = 'Eliminar registro';
+              window.dispatchEvent(
+                new CustomEvent('uax:toast', {
+                  detail: err instanceof Error ? err.message : 'No se pudo eliminar',
+                })
+              );
+            }
+          });
+          dismissRow.appendChild(dismissBtn);
+          liveCard.appendChild(dismissRow);
         }
 
         rootEl.appendChild(liveCard);
@@ -1655,11 +1788,21 @@ import { routePath } from '../lib/routes';
           : !isAnyFiletype
             ? filetypes
             : '';
+        const maxWatchFiles = Math.min(
+          5,
+          typeof assignment?.maxfiles === 'number' && assignment.maxfiles > 0 ? assignment.maxfiles : 5
+        );
         const allowedHint = pdfOnly
-          ? 'Solo PDF (máx. 10 MB)'
+          ? `Solo PDF • Hasta ${maxWatchFiles} archivo(s) • Máx. 10 MB c/u`
           : !isAnyFiletype
-            ? `${filetypes} (máx. 10 MB)`
-            : 'Cualquier formato permitido por Moodle (máx. 10 MB)';
+            ? `${filetypes} • Hasta ${maxWatchFiles} archivo(s) • Máx. 10 MB c/u`
+            : `Cualquier formato Moodle • Hasta ${maxWatchFiles} archivo(s) • Máx. 10 MB c/u`;
+
+        const existingQueuedNames = isWatchActive
+          ? (activeWatch?.file_names || activeWatch?.files?.map((f) => f.name) || [])
+          : [];
+        const removedQueued = new Set<string>();
+        const newWatchFiles: File[] = [];
 
         const watchCard = document.createElement('div');
         watchCard.id = 'uax-watch-form-card';
@@ -1667,67 +1810,178 @@ import { routePath } from '../lib/routes';
         if (!showForm) watchCard.setAttribute('hidden', '');
         watchCard.innerHTML = `
           <h3 class="act-card__eyebrow">${
-            isWatchActive ? 'Reemplazar archivo en vigilancia' : 'Entrega vencida · Reopen Watcher'
+            isWatchActive ? 'Editar entrega en cola (Reopen Watcher)' : 'Entrega vencida · Reopen Watcher'
           }</h3>
-          <p class="act-instructions">Si el docente vuelve a habilitar la entrega, el servidor enviará automáticamente tu archivo cada 12s durante 12 horas.</p>
+          <p class="act-instructions">${
+            isWatchActive
+              ? 'Conserva o quita los archivos actuales en cola y agrega otros si deseas actualizar el envío automático.'
+              : 'Si el docente vuelve a habilitar la entrega, el servidor enviará automáticamente tu archivo cada 12s durante 12 horas.'
+          }</p>
+          <div id="uax-watch-edit-kept" class="act-up-files" ${existingQueuedNames.length === 0 ? 'hidden' : ''}></div>
           <label class="act-dropzone" for="uax-watch-file-input">
-            <input id="uax-watch-file-input" type="file" ${acceptAttr ? `accept="${acceptAttr}"` : ''} hidden />
+            <input id="uax-watch-file-input" type="file" ${acceptAttr ? `accept="${acceptAttr}"` : ''} multiple hidden />
             <div class="act-dropzone__icon">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96ZM14 13v4h-4v-4H7l5-5 5 5h-3Z" />
               </svg>
             </div>
-            <strong id="uax-watch-file-lbl">Toca para adjuntar tu archivo</strong>
+            <strong id="uax-watch-file-lbl">${isWatchActive ? 'Toca para agregar más archivos a la cola' : 'Toca para adjuntar tu(s) archivo(s)'}</strong>
             <span>${allowedHint}</span>
           </label>
           <div class="imgpdf-trigger-row">
             <button type="button" id="uax-watch-imgpdf-btn" class="act-btn act-btn--ghost imgpdf-trigger-btn">
-              📷 Unir imágenes a PDF (en secuencia)
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <circle cx="8.5" cy="10.5" r="1.5" />
+                <path d="m21 17-5-5-4 4-2-2-7 5" />
+              </svg>
+              <span>Unir imágenes a PDF (en secuencia)</span>
             </button>
           </div>
+          <div id="uax-watch-new-files" class="act-up-files"></div>
           <label class="act-watch-check">
             <input id="uax-watch-consent" type="checkbox" ${isWatchActive ? 'checked' : ''} />
             <span>Autorizo el envío automático al reabrirse</span>
           </label>
           <button type="button" id="uax-watch-start" class="act-btn act-btn--primary act-watch-submit-btn">${
-            isWatchActive ? 'Actualizar archivo en espera' : 'Vigilar reapertura (12h)'
+            isWatchActive ? 'Guardar cola actualizada' : 'Vigilar reapertura (12h)'
           }</button>
         `;
         rootEl.appendChild(watchCard);
 
-        let watchFile: File | null = null;
+        const keptWrap = document.getElementById('uax-watch-edit-kept');
         const wInput = document.getElementById('uax-watch-file-input') as HTMLInputElement | null;
-        const wLbl = document.getElementById('uax-watch-file-lbl');
+        const wNewList = document.getElementById('uax-watch-new-files');
         const wCheck = document.getElementById('uax-watch-consent') as HTMLInputElement | null;
         const wBtn = document.getElementById('uax-watch-start') as HTMLButtonElement | null;
 
-        wInput?.addEventListener('change', () => {
-          watchFile = wInput.files?.[0] ?? null;
-          if (watchFile && wLbl) {
-            wLbl.textContent = `${watchFile.name} (${formatBytesHuman(watchFile.size)})`;
+        const getKeptNames = () => existingQueuedNames.filter((n) => !removedQueued.has(n));
+
+        const refreshWatchEditorLists = () => {
+          if (keptWrap && existingQueuedNames.length > 0) {
+            keptWrap.innerHTML = '';
+            for (const qn of existingQueuedNames) {
+              const row = document.createElement('div');
+              row.className = `act-file-row${removedQueued.has(qn) ? ' is-removing' : ''}`;
+              const info = document.createElement('div');
+              info.className = 'act-file-row__info';
+              const st = document.createElement('strong');
+              st.textContent = qn;
+              const sm = document.createElement('small');
+              sm.textContent = removedQueued.has(qn) ? 'Se quitará de la cola' : 'Se conserva en la cola';
+              info.appendChild(st);
+              info.appendChild(sm);
+              const tgl = document.createElement('button');
+              tgl.type = 'button';
+              tgl.textContent = removedQueued.has(qn) ? 'Conservar' : 'Quitar';
+              tgl.addEventListener('click', () => {
+                if (removedQueued.has(qn)) removedQueued.delete(qn);
+                else removedQueued.add(qn);
+                refreshWatchEditorLists();
+              });
+              row.appendChild(info);
+              row.appendChild(tgl);
+              keptWrap.appendChild(row);
+            }
           }
+
+          if (!wNewList) return;
+          wNewList.innerHTML = '';
+          newWatchFiles.forEach((f, idx) => {
+            const row = document.createElement('div');
+            row.className = 'act-file-row';
+            const info = document.createElement('div');
+            info.className = 'act-file-row__info';
+            const st = document.createElement('strong');
+            st.textContent = f.name;
+            const sm = document.createElement('small');
+            sm.textContent = `Nuevo en cola • ${formatBytesHuman(f.size)}`;
+            info.appendChild(st);
+            info.appendChild(sm);
+            const acts = document.createElement('div');
+            acts.className = 'act-file-row__btns';
+            const rnBtn = document.createElement('button');
+            rnBtn.type = 'button';
+            rnBtn.title = 'Renombrar archivo';
+            rnBtn.textContent = '✎';
+            rnBtn.addEventListener('click', () => {
+              const nextRaw = window.prompt('Nuevo nombre del archivo:', f.name);
+              if (!nextRaw) return;
+              const clean = nextRaw.trim().replace(/[\\/:*?"<>|]+/g, '_');
+              if (!clean) return;
+              const origDot = f.name.lastIndexOf('.');
+              const origExt = origDot > 0 ? f.name.slice(origDot) : '';
+              const finalName = !clean.includes('.') && origExt ? `${clean}${origExt}` : clean;
+              newWatchFiles[idx] = new File([f], finalName, {
+                type: f.type,
+                lastModified: f.lastModified,
+              });
+              refreshWatchEditorLists();
+            });
+            const delB = document.createElement('button');
+            delB.type = 'button';
+            delB.title = 'Quitar';
+            delB.textContent = '✕';
+            delB.addEventListener('click', () => {
+              newWatchFiles.splice(idx, 1);
+              refreshWatchEditorLists();
+            });
+            acts.appendChild(rnBtn);
+            acts.appendChild(delB);
+            row.appendChild(info);
+            row.appendChild(acts);
+            wNewList.appendChild(row);
+          });
+        };
+
+        refreshWatchEditorLists();
+
+        const appendWatchFile = (f: File) => {
+          if (pdfOnly && !f.name.toLowerCase().endsWith('.pdf')) {
+            window.dispatchEvent(new CustomEvent('uax:toast', { detail: `${f.name} debe ser PDF` }));
+            return;
+          }
+          if (f.size > 10 * 1024 * 1024) {
+            window.dispatchEvent(new CustomEvent('uax:toast', { detail: `${f.name} supera los 10 MB` }));
+            return;
+          }
+          const idx = newWatchFiles.findIndex((x) => x.name === f.name);
+          if (idx >= 0) {
+            newWatchFiles[idx] = f;
+            return;
+          }
+          if (getKeptNames().length + newWatchFiles.length >= maxWatchFiles) {
+            window.dispatchEvent(
+              new CustomEvent('uax:toast', {
+                detail: `Máximo ${maxWatchFiles} archivo(s) en cola.`,
+              })
+            );
+            return;
+          }
+          newWatchFiles.push(f);
+        };
+
+        wInput?.addEventListener('change', () => {
+          for (const f of Array.from(wInput.files || [])) {
+            appendWatchFile(f);
+          }
+          wInput.value = '';
+          refreshWatchEditorLists();
         });
 
         document.getElementById('uax-watch-imgpdf-btn')?.addEventListener('click', () => {
           openImgPdfStudio(data.title, (pdfFile) => {
-            watchFile = pdfFile;
-            if (wLbl) {
-              wLbl.textContent = `${pdfFile.name} (${formatBytesHuman(pdfFile.size)})`;
-            }
+            appendWatchFile(pdfFile);
+            refreshWatchEditorLists();
           });
         });
 
         wBtn?.addEventListener('click', async () => {
-          if (!watchFile) {
-            window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Adjunta un archivo primero' }));
-            return;
-          }
-          if (pdfOnly && !watchFile.name.toLowerCase().endsWith('.pdf')) {
-            window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Esta tarea solo permite PDF' }));
-            return;
-          }
-          if (watchFile.size > 10 * 1024 * 1024) {
-            window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'El archivo supera los 10 MB' }));
+          const kept = getKeptNames();
+          if (kept.length + newWatchFiles.length < 1) {
+            window.dispatchEvent(
+              new CustomEvent('uax:toast', { detail: 'Conserva o adjunta al menos un archivo' })
+            );
             return;
           }
           if (!wCheck?.checked) {
@@ -1735,26 +1989,31 @@ import { routePath } from '../lib/routes';
             return;
           }
           wBtn.disabled = true;
-          wBtn.textContent = 'Activando vigilancia...';
+          wBtn.textContent = isWatchActive ? 'Guardando cola...' : 'Activando vigilancia...';
           try {
-            const b64 = await fileToBase64(watchFile);
+            const encoded = await Promise.all(
+              newWatchFiles.map(async (f) => ({
+                name: f.name,
+                data: await fileToBase64(f),
+                ...(f.type ? { mime: f.type } : {}),
+              }))
+            );
             const created = await createAulaWatch({
               course_id: courseId,
               activity_id: cmid,
-              files: [
-                {
-                  name: watchFile.name,
-                  data: b64,
-                  ...(watchFile.type ? { mime: watchFile.type } : {}),
-                },
-              ],
+              files: encoded,
+              ...(kept.length > 0 ? { keep_file_names: kept } : {}),
               confirmed: true,
             });
-            window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Vigilancia activa por 12 horas ✓' }));
+            window.dispatchEvent(
+              new CustomEvent('uax:toast', {
+                detail: isWatchActive ? 'Cola de vigilancia actualizada ✓' : 'Vigilancia activa por 12 horas ✓',
+              })
+            );
             renderAssignmentReviewView(data, gradeItem, radarItem, created.watch || null);
           } catch (err) {
             wBtn.disabled = false;
-            wBtn.textContent = isWatchActive ? 'Actualizar archivo en espera' : 'Vigilar reapertura (12h)';
+            wBtn.textContent = isWatchActive ? 'Guardar cola actualizada' : 'Vigilar reapertura (12h)';
             window.dispatchEvent(
               new CustomEvent('uax:toast', {
                 detail: err instanceof Error ? err.message : 'Error activando vigilancia',
@@ -3364,5 +3623,105 @@ import { routePath } from '../lib/routes';
     font-size: 0.76rem;
     color: #93c5fd;
     font-weight: 600;
+  }
+
+  :global(.imgpdf-trigger-btn) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  :global(.act-rubric-list) {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 8px;
+  }
+
+  :global(.act-rubric-crit) {
+    padding: 12px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  :global(.act-rubric-crit__head) {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  :global(.act-rubric-crit__head strong) {
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.3;
+  }
+
+  :global(.act-rubric-levels) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  :global(.act-rubric-level) {
+    padding: 9px 10px;
+    border-radius: 11px;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  :global(.act-rubric-level.is-checked) {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(52, 211, 153, 0.45);
+  }
+
+  :global(.act-rubric-level__score) {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #93c5fd;
+  }
+
+  :global(.act-rubric-level.is-checked .act-rubric-level__score) {
+    color: #6ee7b7;
+  }
+
+  :global(.act-rubric-level p) {
+    font-size: 0.72rem;
+    line-height: 1.35;
+    color: #cbd5e1;
+  }
+
+  :global(.act-rubric-remark) {
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: rgba(74, 128, 255, 0.12);
+    border: 1px solid rgba(147, 197, 253, 0.28);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  :global(.act-rubric-remark span) {
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: #93c5fd;
+  }
+
+  :global(.act-rubric-remark p) {
+    font-size: 0.76rem;
+    color: #f8fafc;
+    line-height: 1.4;
   }
 </style>

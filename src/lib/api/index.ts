@@ -422,11 +422,25 @@ export interface AulaActivityFile {
   date?: string | null;
 }
 
+export interface AulaRubricLevel {
+  definition: string;
+  score: string;
+  checked: boolean;
+}
+
+export interface AulaRubricCriterion {
+  criterion: string;
+  remark?: string;
+  max_points?: number;
+  levels: AulaRubricLevel[];
+}
+
 export interface AulaAssignmentDetail {
   instructions: string;
   dates: string[];
   submission: Array<{ label: string; value: string }>;
   feedback: Array<{ label: string; value: string }>;
+  rubric?: AulaRubricCriterion[];
   files: AulaActivityFile[];
   moodle_action: string | null;
   moodle_actions: string[];
@@ -1278,6 +1292,7 @@ export async function createAulaWatch(payload: {
   course_id: number;
   activity_id: number;
   files: Array<{ name: string; data: string; mime?: string }>;
+  keep_file_names?: string[];
   confirmed: true;
 }) {
   return uaxRequest<{ ok: true; watch?: AulaWatchItem }>('/api/v1/aula/watch', {
@@ -1843,11 +1858,15 @@ export async function getBolsaLaboralPage(params: {
   career?: string;
   refresh?: boolean;
 }) {
+  const page = params.page ?? 1;
+  const limit = params.limit ?? 6;
+  const search = params.search?.trim() || '';
+  const career = params.career?.trim() || '';
   const qs = new URLSearchParams();
-  qs.set('page', String(params.page ?? 1));
-  qs.set('limit', String(params.limit ?? 6));
-  if (params.search?.trim()) qs.set('search', params.search.trim());
-  if (params.career?.trim()) qs.set('career', params.career.trim());
+  qs.set('page', String(page));
+  qs.set('limit', String(limit));
+  if (search) qs.set('search', search);
+  if (career) qs.set('career', career);
   if (params.refresh) qs.set('refresh', '1');
 
   const path = `/api/v1/bolsa-laboral?${qs.toString()}`;
@@ -1855,18 +1874,24 @@ export async function getBolsaLaboralPage(params: {
     const data = await uaxRequest<BolsaLaboralPageResponse>(path, { method: 'GET' });
     return { data, fromCache: false };
   }
-  return uaxCachedGet<BolsaLaboralPageResponse>(path, {
-    maxAgeMs: 15 * 60 * 1000,
-    preferCacheFirst: false,
+  const cacheKey = `bolsa:p${page}:l${limit}:s${search.toLowerCase()}:c${career.toLowerCase()}`;
+  return uaxCachedGet<BolsaLaboralPageResponse>(cacheKey, path, {
+    namespace: 'bolsa',
+    ttlMs: 15 * 60 * 1000,
+    networkFirst: true,
+    timeoutMs: 20_000,
   });
 }
 
 export async function getBolsaLaboralDetail(slug: string) {
   return uaxCachedGet<BolsaLaboralDetailResponse>(
+    `bolsa:detail:${slug}`,
     `/api/v1/bolsa-laboral/detalle/${encodeURIComponent(slug)}`,
     {
-      maxAgeMs: 30 * 60 * 1000,
-      preferCacheFirst: true,
+      namespace: 'bolsa',
+      ttlMs: 30 * 60 * 1000,
+      networkFirst: false,
+      timeoutMs: 20_000,
     }
   );
 }
