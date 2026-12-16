@@ -1,0 +1,939 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { routePath } from '../lib/routes';
+
+const CAREER_CHIPS = [
+  { key: 'todas', label: 'Todas' },
+  { key: '__mine__', label: 'Mi carrera' },
+  { key: 'Ingeniería de Sistemas', label: 'Ing. Sistemas' },
+  { key: 'Ingeniería Industrial', label: 'Ing. Industrial' },
+  { key: 'Ingeniería Civil', label: 'Ing. Civil' },
+  { key: 'Administración', label: 'Administración' },
+  { key: 'Contabilidad', label: 'Contabilidad' },
+  { key: 'Derecho', label: 'Derecho' },
+  { key: 'Enfermería', label: 'Enfermería' },
+  { key: 'Medicina Humana', label: 'Medicina' },
+];
+---
+
+<BaseLayout title="Bolsa Laboral UAC" theme="dark" showBottomNav={true}>
+  <div class="bl-shell">
+    <header class="bl-topbar">
+      <div class="bl-topbar__left">
+        <a href={routePath('/panel')} class="bl-back-btn" aria-label="Volver al inicio">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </a>
+        <div>
+          <span class="bl-eyebrow">SERVICIOS UAC · CONVOCATORIAS</span>
+          <h1 class="bl-title">Bolsa Laboral</h1>
+        </div>
+      </div>
+
+      <button type="button" id="uax-bl-refresh" class="bl-refresh-btn" aria-label="Actualizar ofertas" title="Actualizar ofertas">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+          <polyline points="21 3 21 9 15 9" />
+        </svg>
+      </button>
+    </header>
+
+    <div class="bl-controls">
+      <div class="bl-search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+        <input
+          id="uax-bl-search-input"
+          type="search"
+          placeholder="Buscar empresa, puesto o ciudad..."
+          autocomplete="off"
+        />
+        <button type="button" id="uax-bl-search-btn" class="bl-search-go">Buscar</button>
+      </div>
+
+      <div id="uax-bl-chips" class="bl-chips" role="tablist" aria-label="Filtrar por carrera">
+        {CAREER_CHIPS.map((c, idx) => (
+          <button
+            type="button"
+            class={`bl-chip ${idx === 0 ? 'is-active' : ''}`}
+            data-career={c.key}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+
+      <div id="uax-bl-meta" class="bl-meta-bar">
+        <span id="uax-bl-count">Cargando convocatorias...</span>
+        <span id="uax-bl-sync-note">Actualización en vivo</span>
+      </div>
+    </div>
+
+    <div id="uax-bl-feed" class="bl-feed"></div>
+
+    <div id="uax-bl-more-wrap" class="bl-more-wrap" hidden>
+      <button type="button" id="uax-bl-load-more" class="bl-load-more">
+        Cargar ofertas anteriores
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal Detalle Convocatoria (Ver más) -->
+  <div id="uax-bl-detail-modal" class="uax-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="uax-bld-title">
+    <div class="uax-sheet uax-sheet--tall bl-detail-sheet">
+      <div class="bl-dhead">
+        <div class="bl-dhead__titles">
+          <span id="uax-bld-company" class="bl-dhead__kicker">Empresa</span>
+          <h2 id="uax-bld-title" class="bl-dhead__title">Convocatoria</h2>
+        </div>
+        <button type="button" id="uax-bld-close" class="bl-dhead__close" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div id="uax-bld-body" class="bl-dbody"></div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import {
+    authMe,
+    getBolsaLaboralDetail,
+    getBolsaLaboralPage,
+    isAuthenticated,
+    isDeviceOffline,
+    type BolsaLaboralDetail,
+    type BolsaLaboralItem,
+  } from '../lib/api';
+
+  async function initBolsaLaboral() {
+    const feedEl = document.getElementById('uax-bl-feed');
+    const chipsEl = document.getElementById('uax-bl-chips');
+    const searchInput = document.getElementById('uax-bl-search-input') as HTMLInputElement | null;
+    const searchBtn = document.getElementById('uax-bl-search-btn') as HTMLButtonElement | null;
+    const refreshBtn = document.getElementById('uax-bl-refresh') as HTMLButtonElement | null;
+    const countEl = document.getElementById('uax-bl-count');
+    const syncNoteEl = document.getElementById('uax-bl-sync-note');
+    const moreWrap = document.getElementById('uax-bl-more-wrap');
+    const loadMoreBtn = document.getElementById('uax-bl-load-more') as HTMLButtonElement | null;
+
+    const modal = document.getElementById('uax-bl-detail-modal');
+    const modalCompany = document.getElementById('uax-bld-company');
+    const modalTitle = document.getElementById('uax-bld-title');
+    const modalBody = document.getElementById('uax-bld-body');
+    const modalClose = document.getElementById('uax-bld-close');
+
+    if (!feedEl) return;
+
+    let userCareer = '';
+    let activeCareer = 'todas';
+    let activeSearch = '';
+    let currentPage = 1;
+    let nextPage: number | null = null;
+    let items: BolsaLaboralItem[] = [];
+    let busy = false;
+
+    const norm = (s: string) =>
+      String(s || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+
+    if (await isAuthenticated()) {
+      void authMe()
+        .then((me) => {
+          if (me?.user?.escuela) {
+            userCareer = me.user.escuela;
+            renderCards();
+          }
+        })
+        .catch(() => {});
+    }
+
+    const resolveEffectiveCareerFilter = (): string => {
+      if (activeCareer === '__mine__') return userCareer || 'todas';
+      return activeCareer;
+    };
+
+    const matchesUserCareer = (job: BolsaLaboralItem): boolean => {
+      if (job.open_to_all) return true;
+      if (!userCareer) return false;
+      const u = norm(userCareer);
+      return job.careers.some((c) => norm(c).includes(u) || u.includes(norm(c)));
+    };
+
+    const buildCareerBannerText = (job: BolsaLaboralItem): string => {
+      if (job.open_to_all || job.careers.length === 0) {
+        return `APTO PARA TODAS LAS CARRERAS · ${job.study_level}`;
+      }
+      return `PARA CARRERAS: ${job.careers.join(' · ')}`;
+    };
+
+    const renderCards = () => {
+      if (!feedEl) return;
+      feedEl.innerHTML = '';
+
+      if (items.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'bl-card bl-empty';
+        empty.innerHTML = `
+          <strong>No hay convocatorias con ese filtro</strong>
+          <p>Prueba otra carrera, limpia el buscador o recarga para consultar nuevas ofertas de UAC.</p>
+        `;
+        feedEl.appendChild(empty);
+        return;
+      }
+
+      for (const job of items) {
+        const card = document.createElement('article');
+        card.className = 'bl-card';
+
+        const isMatch = matchesUserCareer(job);
+        const media = document.createElement('div');
+        media.className = 'bl-card__media';
+        if (job.cover_image) {
+          const img = document.createElement('img');
+          img.src = job.cover_image;
+          img.alt = job.title;
+          img.loading = 'lazy';
+          img.className = 'bl-card__cover';
+          img.onerror = () => {
+            img.style.display = 'none';
+          };
+          media.appendChild(img);
+        }
+        const mediaTop = document.createElement('div');
+        mediaTop.className = 'bl-card__badges';
+        const datePill = document.createElement('span');
+        datePill.className = 'bl-date-badge';
+        datePill.textContent = job.published_label || job.published_date || 'Reciente';
+        const levelPill = document.createElement('span');
+        levelPill.className = 'bl-level-badge';
+        levelPill.textContent = job.study_level || 'Pregrado';
+        mediaTop.appendChild(datePill);
+        mediaTop.appendChild(levelPill);
+        media.appendChild(mediaTop);
+
+        const body = document.createElement('div');
+        body.className = 'bl-card__body';
+
+        // Banner prominente con carreras objetivo antes de entrar a "Ver más"
+        const careerPill = document.createElement('div');
+        careerPill.className = `bl-career-pill ${isMatch ? 'bl-career-pill--match' : ''}`;
+        careerPill.textContent = buildCareerBannerText(job);
+        body.appendChild(careerPill);
+
+        const compEl = document.createElement('span');
+        compEl.className = 'bl-card__company';
+        compEl.textContent = job.company || 'Convocatoria UAC';
+        body.appendChild(compEl);
+
+        const titleEl = document.createElement('h2');
+        titleEl.className = 'bl-card__title';
+        titleEl.textContent = job.title;
+        body.appendChild(titleEl);
+
+        if (job.summary) {
+          const sumEl = document.createElement('p');
+          sumEl.className = 'bl-card__summary';
+          sumEl.textContent = job.summary;
+          body.appendChild(sumEl);
+        }
+
+        const metaRow = document.createElement('div');
+        metaRow.className = 'bl-card__meta';
+        if (job.location) {
+          const loc = document.createElement('span');
+          loc.textContent = `📍 ${job.location}`;
+          metaRow.appendChild(loc);
+        }
+        if (job.deadline) {
+          const dl = document.createElement('span');
+          dl.textContent = `⏳ Cierre: ${job.deadline}`;
+          metaRow.appendChild(dl);
+        }
+        if (metaRow.childElementCount > 0) body.appendChild(metaRow);
+
+        const actions = document.createElement('div');
+        actions.className = 'bl-card__actions';
+        const detailBtn = document.createElement('button');
+        detailBtn.type = 'button';
+        detailBtn.className = 'bl-detail-btn';
+        detailBtn.textContent = 'Ver más información';
+        detailBtn.addEventListener('click', () => void openDetail(job));
+        actions.appendChild(detailBtn);
+        body.appendChild(actions);
+
+        card.appendChild(media);
+        card.appendChild(body);
+        feedEl.appendChild(card);
+      }
+    };
+
+    const renderDetailModal = (detail: BolsaLaboralDetail) => {
+      if (!modal || !modalBody) return;
+      if (modalCompany) modalCompany.textContent = detail.company || 'Bolsa Laboral UAC';
+      if (modalTitle) modalTitle.textContent = detail.title;
+
+      modalBody.innerHTML = '';
+
+      if (detail.cover_image) {
+        const hero = document.createElement('img');
+        hero.src = detail.cover_image;
+        hero.alt = detail.title;
+        hero.className = 'bl-d-cover';
+        modalBody.appendChild(hero);
+      }
+
+      const careerBox = document.createElement('div');
+      careerBox.className = `bl-career-pill ${matchesUserCareer(detail) ? 'bl-career-pill--match' : ''}`;
+      careerBox.textContent = buildCareerBannerText(detail);
+      modalBody.appendChild(careerBox);
+
+      const tagsWrap = document.createElement('div');
+      tagsWrap.className = 'bl-d-tags';
+      const metaTags = [
+        detail.published_label ? `Publicado: ${detail.published_label}` : '',
+        detail.location ? `Lugar: ${detail.location}` : '',
+        detail.salary ? `Compensación: ${detail.salary}` : '',
+        detail.deadline ? `Postulación hasta: ${detail.deadline}` : '',
+      ].filter(Boolean);
+      for (const mt of metaTags) {
+        const tag = document.createElement('span');
+        tag.className = 'bl-d-tag';
+        tag.textContent = mt;
+        tagsWrap.appendChild(tag);
+      }
+      if (metaTags.length > 0) modalBody.appendChild(tagsWrap);
+
+      const addSection = (heading: string, rows: string[]) => {
+        if (!rows || rows.length === 0) return;
+        const sec = document.createElement('div');
+        sec.className = 'bl-d-sec';
+        const h = document.createElement('h3');
+        h.textContent = heading;
+        const ul = document.createElement('ul');
+        for (const r of rows) {
+          const li = document.createElement('li');
+          li.textContent = r;
+          ul.appendChild(li);
+        }
+        sec.appendChild(h);
+        sec.appendChild(ul);
+        modalBody.appendChild(sec);
+      };
+
+      addSection('Requisitos', detail.requirements);
+      addSection('Funciones', detail.functions);
+      addSection('Beneficios / Ofrecen', detail.benefits);
+
+      if (detail.plain_body) {
+        const sec = document.createElement('div');
+        sec.className = 'bl-d-sec';
+        const h = document.createElement('h3');
+        h.textContent = 'Descripción completa';
+        const p = document.createElement('p');
+        p.className = 'bl-d-plain';
+        p.textContent = detail.plain_body;
+        sec.appendChild(h);
+        sec.appendChild(p);
+        modalBody.appendChild(sec);
+      }
+
+      const contactWrap = document.createElement('div');
+      contactWrap.className = 'bl-d-contacts';
+      for (const em of detail.emails || []) {
+        const a = document.createElement('a');
+        a.href = `mailto:${em}`;
+        a.className = 'bl-d-contact-btn';
+        a.textContent = `✉ ${em}`;
+        contactWrap.appendChild(a);
+      }
+      for (const ph of detail.phones || []) {
+        const a = document.createElement('a');
+        a.href = `tel:${ph.replace(/\s+/g, '')}`;
+        a.className = 'bl-d-contact-btn';
+        a.textContent = `📞 ${ph}`;
+        contactWrap.appendChild(a);
+      }
+      for (const lk of detail.apply_links || []) {
+        const a = document.createElement('a');
+        a.href = lk;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.className = 'bl-detail-btn';
+        a.textContent = 'Postular en enlace externo ↗';
+        contactWrap.appendChild(a);
+      }
+      if (detail.official_url) {
+        const a = document.createElement('a');
+        a.href = detail.official_url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.className = 'bl-load-more';
+        a.textContent = 'Abrir en portal UAC ↗';
+        contactWrap.appendChild(a);
+      }
+      modalBody.appendChild(contactWrap);
+    };
+
+    const openDetail = async (job: BolsaLaboralItem) => {
+      if (!modal || !modalBody) return;
+      if (modalCompany) modalCompany.textContent = job.company || 'Bolsa Laboral UAC';
+      if (modalTitle) modalTitle.textContent = job.title;
+      modalBody.innerHTML = '<div class="bl-d-loading">Cargando ficha completa...</div>';
+      modal.classList.add('is-open');
+
+      try {
+        const res = await getBolsaLaboralDetail(job.slug);
+        if (res.data?.job) {
+          renderDetailModal(res.data.job);
+        }
+      } catch (err) {
+        modalBody.innerHTML = `<p class="bl-d-plain">${
+          err instanceof Error ? err.message : 'No se pudo cargar el detalle completo.'
+        }</p>`;
+      }
+    };
+
+    const loadPage = async (opts: { page: number; append: boolean; refresh?: boolean }) => {
+      if (busy) return;
+      busy = true;
+      if (opts.refresh && refreshBtn) refreshBtn.classList.add('is-spinning');
+      if (loadMoreBtn && opts.append) {
+        loadMoreBtn.disabled = true;
+        loadMoreBtn.textContent = 'Cargando ofertas anteriores...';
+      }
+      if (!opts.append && feedEl.children.length === 0) {
+        feedEl.innerHTML = `
+          <div class="bl-card bl-skeleton">Consultando convocatorias vigentes UAC...</div>
+        `;
+      }
+
+      try {
+        const careerParam = resolveEffectiveCareerFilter();
+        const { data, fromCache } = await getBolsaLaboralPage({
+          page: opts.page,
+          limit: 6,
+          search: activeSearch,
+          career: careerParam === 'todas' ? '' : careerParam,
+          refresh: Boolean(opts.refresh),
+        });
+
+        if (data.cooldown_remaining_seconds > 0 && opts.refresh) {
+          window.dispatchEvent(
+            new CustomEvent('uax:toast', {
+              detail: `Espera ${data.cooldown_remaining_seconds}s antes de volver a consultar el portal UAC.`,
+            })
+          );
+        }
+
+        const incoming = Array.isArray(data.items) ? data.items : [];
+        if (opts.append) {
+          const seen = new Set(items.map((x) => x.slug || String(x.id)));
+          for (const it of incoming) {
+            const key = it.slug || String(it.id);
+            if (!seen.has(key)) {
+              seen.add(key);
+              items.push(it);
+            }
+          }
+        } else {
+          items = incoming;
+        }
+
+        currentPage = data.page || opts.page;
+        nextPage = data.next_page ?? null;
+
+        if (countEl) {
+          countEl.textContent = `${items.length} de ${data.total ?? items.length} ofertas visibles`;
+        }
+        if (syncNoteEl) {
+          syncNoteEl.textContent = isDeviceOffline()
+            ? 'Modo sin conexión (caché)'
+            : fromCache
+              ? 'Caché reciente'
+              : 'Sincronizado UAC ✓';
+        }
+        if (moreWrap) {
+          moreWrap.hidden = !data.has_more || !nextPage;
+        }
+        renderCards();
+      } catch (err) {
+        if (!opts.append) {
+          feedEl.innerHTML = '';
+          const errBox = document.createElement('div');
+          errBox.className = 'bl-card bl-empty';
+          errBox.innerHTML = `
+            <strong>No se pudo conectar con Bolsa Laboral</strong>
+            <p>${err instanceof Error ? err.message : 'Verifica tu conexión e intenta de nuevo.'}</p>
+          `;
+          feedEl.appendChild(errBox);
+        } else {
+          window.dispatchEvent(
+            new CustomEvent('uax:toast', {
+              detail: err instanceof Error ? err.message : 'No se pudieron cargar más ofertas',
+            })
+          );
+        }
+      } finally {
+        busy = false;
+        if (refreshBtn) refreshBtn.classList.remove('is-spinning');
+        if (loadMoreBtn) {
+          loadMoreBtn.disabled = false;
+          loadMoreBtn.textContent = 'Cargar ofertas anteriores';
+        }
+      }
+    };
+
+    chipsEl?.addEventListener('click', (e) => {
+      const btn = (e.target as Element | null)?.closest('.bl-chip') as HTMLButtonElement | null;
+      const key = btn?.dataset.career;
+      if (!key) return;
+      activeCareer = key;
+      chipsEl.querySelectorAll('.bl-chip').forEach((c) => c.classList.remove('is-active'));
+      btn.classList.add('is-active');
+      void loadPage({ page: 1, append: false });
+    });
+
+    const triggerSearch = () => {
+      activeSearch = searchInput?.value.trim() || '';
+      void loadPage({ page: 1, append: false });
+    };
+
+    searchBtn?.addEventListener('click', triggerSearch);
+    searchInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        triggerSearch();
+      }
+    });
+
+    refreshBtn?.addEventListener('click', () => {
+      void loadPage({ page: 1, append: false, refresh: true });
+    });
+
+    loadMoreBtn?.addEventListener('click', () => {
+      if (nextPage) {
+        void loadPage({ page: nextPage, append: true });
+      }
+    });
+
+    modalClose?.addEventListener('click', () => modal?.classList.remove('is-open'));
+    modal?.addEventListener('click', (e) => {
+      if (e.target === modal) modal.classList.remove('is-open');
+    });
+
+    void loadPage({ page: 1, append: false });
+  }
+
+  initBolsaLaboral();
+</script>
+
+<style>
+  .bl-shell {
+    padding: calc(14px + var(--safe-top)) 16px calc(98px + var(--safe-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .bl-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .bl-topbar__left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .bl-back-btn,
+  .bl-refresh-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+    display: grid;
+    place-items: center;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f8fafc;
+    flex-shrink: 0;
+  }
+
+  .bl-refresh-btn.is-spinning svg {
+    animation: blSpin 0.8s linear infinite;
+  }
+
+  @keyframes blSpin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .bl-eyebrow {
+    display: block;
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #93c5fd;
+  }
+
+  .bl-title {
+    font-size: 1.32rem;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.15;
+  }
+
+  .bl-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .bl-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 5px 5px 12px;
+    border-radius: 15px;
+    background: rgba(18, 26, 48, 0.8);
+    border: 1px solid rgba(114, 134, 255, 0.22);
+    color: #94a3b8;
+  }
+
+  .bl-search input {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #ffffff;
+    font-size: 0.84rem;
+    padding: 6px 0;
+  }
+
+  .bl-search-go {
+    padding: 8px 14px;
+    border-radius: 11px;
+    background: rgba(74, 128, 255, 0.28);
+    border: 1px solid rgba(147, 197, 253, 0.35);
+    color: #ffffff;
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+
+  .bl-chips {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .bl-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .bl-chip {
+    flex-shrink: 0;
+    padding: 7px 13px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #cbd5e1;
+  }
+
+  .bl-chip.is-active {
+    background: linear-gradient(135deg, #2c6af6, #4952e6);
+    border-color: transparent;
+    color: #ffffff;
+  }
+
+  .bl-meta-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    color: #94a3b8;
+    padding: 0 2px;
+  }
+
+  .bl-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  :global(.bl-card) {
+    border-radius: 20px;
+    overflow: hidden;
+    background: rgba(18, 26, 48, 0.84);
+    border: 1px solid rgba(114, 134, 255, 0.2);
+    box-shadow: 0 10px 26px rgba(2, 6, 23, 0.36);
+  }
+
+  :global(.bl-card__media) {
+    position: relative;
+    height: 148px;
+    background: linear-gradient(135deg, rgba(44, 106, 246, 0.35), rgba(15, 23, 42, 0.9));
+    overflow: hidden;
+  }
+
+  :global(.bl-card__cover) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  :global(.bl-card__badges) {
+    position: absolute;
+    inset: auto 10px 10px 10px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  :global(.bl-date-badge),
+  :global(.bl-level-badge) {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(7, 11, 22, 0.78);
+    backdrop-filter: blur(8px);
+    color: #f8fafc;
+    font-size: 0.68rem;
+    font-weight: 700;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+
+  :global(.bl-card__body) {
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  :global(.bl-career-pill) {
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgba(74, 128, 255, 0.15);
+    border: 1px solid rgba(147, 197, 253, 0.32);
+    color: #dbeafe;
+    font-size: 0.72rem;
+    font-weight: 800;
+    line-height: 1.3;
+  }
+
+  :global(.bl-career-pill--match) {
+    background: rgba(16, 185, 129, 0.18);
+    border-color: rgba(52, 211, 153, 0.42);
+    color: #6ee7b7;
+  }
+
+  :global(.bl-card__company) {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #93c5fd;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  :global(.bl-card__title) {
+    font-size: 1rem;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.3;
+  }
+
+  :global(.bl-card__summary) {
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: #cbd5e1;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  :global(.bl-card__meta) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 0.72rem;
+    color: #94a3b8;
+  }
+
+  :global(.bl-card__actions) {
+    padding-top: 4px;
+  }
+
+  :global(.bl-detail-btn) {
+    width: 100%;
+    padding: 11px 14px;
+    border-radius: 13px;
+    background: linear-gradient(135deg, #2c6af6, #4952e6);
+    color: #ffffff;
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-align: center;
+    display: inline-block;
+    text-decoration: none;
+  }
+
+  .bl-more-wrap[hidden] {
+    display: none;
+  }
+
+  :global(.bl-load-more) {
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #e2e8f0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-align: center;
+    display: inline-block;
+    text-decoration: none;
+  }
+
+  :global(.bl-empty),
+  :global(.bl-skeleton) {
+    padding: 20px;
+    text-align: center;
+    color: #cbd5e1;
+    font-size: 0.82rem;
+  }
+
+  :global(.bl-empty strong) {
+    display: block;
+    color: #ffffff;
+    margin-bottom: 6px;
+  }
+
+  /* Sheet Detalle */
+  .bl-dhead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .bl-dhead__kicker {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #93c5fd;
+    text-transform: uppercase;
+  }
+
+  .bl-dhead__title {
+    font-size: 1.04rem;
+    font-weight: 800;
+    color: #ffffff;
+    margin-top: 2px;
+  }
+
+  .bl-dhead__close {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #e2e8f0;
+    flex-shrink: 0;
+  }
+
+  .bl-dbody {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-bottom: 12px;
+  }
+
+  :global(.bl-d-cover) {
+    width: 100%;
+    height: 170px;
+    object-fit: cover;
+    border-radius: 14px;
+  }
+
+  :global(.bl-d-tags) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  :global(.bl-d-tag) {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 0.7rem;
+    color: #cbd5e1;
+  }
+
+  :global(.bl-d-sec h3) {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #ffffff;
+    margin-bottom: 6px;
+  }
+
+  :global(.bl-d-sec ul) {
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.78rem;
+    color: #cbd5e1;
+    line-height: 1.45;
+  }
+
+  :global(.bl-d-plain) {
+    font-size: 0.78rem;
+    color: #cbd5e1;
+    line-height: 1.5;
+    white-space: pre-line;
+  }
+
+  :global(.bl-d-contacts) {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  :global(.bl-d-contact-btn) {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(58, 227, 156, 0.12);
+    border: 1px solid rgba(58, 227, 156, 0.3);
+    color: #86efac;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-decoration: none;
+    text-align: center;
+  }
+
+  :global(.bl-d-loading) {
+    padding: 28px 12px;
+    text-align: center;
+    color: #93c5fd;
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+</style>

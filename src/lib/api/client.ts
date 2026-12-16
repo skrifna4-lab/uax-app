@@ -123,7 +123,17 @@ export interface UaxRequestOptions {
   timeoutMs?: number;
 }
 
+export function isDeviceOffline(): boolean {
+  if (typeof window !== 'undefined' && (window as any).__uaxOffline === true) {
+    return true;
+  }
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
 export async function uaxRequest<T = any>(path: string, options?: UaxRequestOptions): Promise<T> {
+  if (isDeviceOffline()) {
+    throw new UaxApiError('Sin conexión a internet.', 0, { code: 'OFFLINE' });
+  }
   const method = options?.method ?? 'GET';
   const baseUrl = await getApiBaseUrl();
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
@@ -256,17 +266,19 @@ export async function uaxCachedGet<T>(
     onRevalidate?: (freshData: T) => void;
   }
 ): Promise<{ data: T; fromCache: boolean; stale: boolean }> {
-  const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  const isOffline = isDeviceOffline();
+
+  if (isOffline) {
+    const offlineRec = await getCache<T>(cacheKey, { allowExpired: true });
+    if (offlineRec) {
+      return { data: offlineRec.data, fromCache: true, stale: true };
+    }
+    throw new UaxApiError('Sin conexión a internet y sin respaldo local en este módulo.', 0, {
+      code: 'OFFLINE',
+    });
+  }
 
   if (options.networkFirst) {
-    if (isOffline) {
-      const offlineRec = await getCache<T>(cacheKey, { allowExpired: true });
-      if (offlineRec) {
-        return { data: offlineRec.data, fromCache: true, stale: true };
-      }
-      throw new UaxApiError('Sin conexión a internet y sin respaldo local en este módulo.', 0);
-    }
-
     try {
       const data = await fetchAndCacheSingleFlight<T>(cacheKey, path, options);
       return { data, fromCache: false, stale: false };

@@ -35,7 +35,15 @@ const themeColor = theme === 'light' ? '#ffffff' : theme === 'navy' ? '#132d72' 
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Anton&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Anton&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      />
+    </noscript>
     <script is:inline>
       try {
         var readSync = function (k) {
@@ -101,6 +109,10 @@ const themeColor = theme === 'light' ? '#ffffff' : theme === 'navy' ? '#132d72' 
       ]}
     >
       <main class="app-main">
+        <div id="uax-offline-banner" class="uax-offline-banner" role="status" hidden>
+          <span class="uax-offline-dot" aria-hidden="true"></span>
+          <span>Modo sin conexión · Mostrando datos guardados</span>
+        </div>
         <slot />
       </main>
       {showBottomNav && <BottomNav />}
@@ -109,6 +121,9 @@ const themeColor = theme === 'light' ? '#ffffff' : theme === 'navy' ? '#132d72' 
     <div id="uax-loading-overlay" class="uax-loading-overlay" role="status" aria-live="polite" hidden>
       <div class="uax-loading-spinner" aria-hidden="true"></div>
       <p id="uax-loading-text" class="uax-loading-text">Sincronizando datos con UAX...</p>
+      <button type="button" id="uax-loading-cancel" class="uax-loading-cancel" hidden>
+        Cancelar y usar caché
+      </button>
     </div>
 
     <div id="uax-toast" class="uax-toast" role="status" aria-live="polite"></div>
@@ -116,25 +131,76 @@ const themeColor = theme === 'light' ? '#ffffff' : theme === 'navy' ? '#132d72' 
     <UpdateModal />
 
     <script>
+      import { Network } from '@capacitor/network';
       import { routePath } from '../lib/routes';
       import { initUaxDb } from '../lib/db/uax-db';
       import { syncPushRegistrationIfAuthenticated } from '../lib/notificaciones';
       import { hydrateSavedTheme } from '../lib/themes';
 
+      const setOfflineFlag = (offline: boolean) => {
+        (window as any).__uaxOffline = offline;
+        const banner = document.getElementById('uax-offline-banner');
+        if (banner) banner.hidden = !offline;
+      };
+
+      const hideLoadingOverlay = () => {
+        const overlay = document.getElementById('uax-loading-overlay');
+        const cancelBtn = document.getElementById('uax-loading-cancel');
+        if (overlay) overlay.hidden = true;
+        if (cancelBtn) cancelBtn.hidden = true;
+      };
+
+      setOfflineFlag(typeof navigator !== 'undefined' && navigator.onLine === false);
+      window.addEventListener('offline', () => setOfflineFlag(true));
+      window.addEventListener('online', () => setOfflineFlag(false));
+
+      Network.getStatus()
+        .then((st) => setOfflineFlag(!st.connected))
+        .catch(() => {});
+      void Network.addListener('networkStatusChange', (st) => {
+        setOfflineFlag(!st.connected);
+      }).catch(() => {});
+
+      window.addEventListener('unhandledrejection', hideLoadingOverlay);
+      window.addEventListener('error', hideLoadingOverlay);
+
       void initUaxDb();
       void hydrateSavedTheme();
-      void syncPushRegistrationIfAuthenticated();
+      if (!(window as any).__uaxOffline) {
+        void syncPushRegistrationIfAuthenticated();
+      }
 
       let toastTimer: number | undefined;
+      let loadingCancelTimer: number | undefined;
+      let loadingMaxTimer: number | undefined;
+
+      document.getElementById('uax-loading-cancel')?.addEventListener('click', () => {
+        window.clearTimeout(loadingCancelTimer);
+        window.clearTimeout(loadingMaxTimer);
+        hideLoadingOverlay();
+      });
+
       window.addEventListener('uax:loading', (event: Event) => {
         const detail = (event as CustomEvent<{ show?: boolean; text?: string }>).detail;
         const overlay = document.getElementById('uax-loading-overlay');
         const label = document.getElementById('uax-loading-text');
+        const cancelBtn = document.getElementById('uax-loading-cancel');
         if (!overlay) return;
+        window.clearTimeout(loadingCancelTimer);
+        window.clearTimeout(loadingMaxTimer);
         const show = Boolean(detail?.show);
         overlay.hidden = !show;
+        if (cancelBtn) cancelBtn.hidden = true;
         if (detail?.text && label) {
           label.textContent = detail.text;
+        }
+        if (show) {
+          loadingCancelTimer = window.setTimeout(() => {
+            if (cancelBtn && !overlay.hidden) cancelBtn.hidden = false;
+          }, 6000);
+          loadingMaxTimer = window.setTimeout(() => {
+            hideLoadingOverlay();
+          }, 14000);
         }
       });
 

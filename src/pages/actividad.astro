@@ -56,6 +56,52 @@ import { routePath } from '../lib/routes';
       </div>
     </div>
   </div>
+
+  <!-- Modal Herramienta Imágenes a PDF (en secuencia) -->
+  <div id="uax-imgpdf-modal" class="uax-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="uax-imgpdf-title">
+    <div class="uax-sheet uax-sheet--tall imgpdf-modal">
+      <div class="fp-head">
+        <div>
+          <span class="fp-tag">Herramienta rápida • PDF ordenado</span>
+          <h3 id="uax-imgpdf-title" class="fp-title">Imágenes a PDF</h3>
+        </div>
+        <button type="button" id="uax-imgpdf-close" class="fp-close" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="imgpdf-body">
+        <p class="imgpdf-hint">
+          Selecciona varias fotos en secuencia, reordénalas si hace falta (#1, #2...), gíralas y genera un PDF comprimido listo para subir.
+        </p>
+
+        <div class="imgpdf-toolbar">
+          <label class="act-btn act-btn--ghost imgpdf-add-lbl" for="uax-imgpdf-input">
+            <input id="uax-imgpdf-input" type="file" accept="image/*" multiple hidden />
+            + Agregar fotos
+          </label>
+          <button type="button" id="uax-imgpdf-clear" class="act-btn act-btn--ghost" hidden>Vaciar</button>
+        </div>
+
+        <div id="uax-imgpdf-list" class="imgpdf-list"></div>
+
+        <div class="imgpdf-name-box">
+          <label for="uax-imgpdf-name" class="imgpdf-name-lbl">Nombre del archivo PDF</label>
+          <div class="imgpdf-name-row">
+            <input id="uax-imgpdf-name" type="text" class="imgpdf-name-input" placeholder="Ej. ENTREGA_UAX.pdf" />
+            <button type="button" id="uax-imgpdf-academic-btn" class="imgpdf-academic-btn" title="Formato académico automático">
+              Académico
+            </button>
+          </div>
+        </div>
+
+        <p id="uax-imgpdf-status" class="imgpdf-status" hidden></p>
+      </div>
+
+      <div class="fp-actions">
+        <button type="button" id="uax-imgpdf-cancel" class="fp-btn fp-btn--ghost">Cancelar</button>
+        <button type="button" id="uax-imgpdf-build" class="fp-btn fp-btn--primary imgpdf-generate-btn">Crear PDF y adjuntar</button>
+      </div>
+    </div>
+  </div>
 </BaseLayout>
 
 <script>
@@ -89,6 +135,8 @@ import { routePath } from '../lib/routes';
     shareDeviceFile,
     type DeviceFileState,
   } from '../lib/files';
+  import { buildOrderedPdfFromImages, type ImagePdfItem } from '../lib/pdf/images-to-pdf';
+  import { loadUaxState } from '../lib/storage';
   import { routePath } from '../lib/routes';
 
   const params = new URLSearchParams(window.location.search);
@@ -650,12 +698,18 @@ import { routePath } from '../lib/routes';
       assignment?.maxbytes && assignment.maxbytes > 0 ? assignment.maxbytes : 10 * 1024 * 1024;
     const maxMbLabel = Math.max(1, Math.round(maxBytesLimit / (1024 * 1024)));
     const filetypes = (assignment?.filetypes || '').trim();
+    const isAnyFiletype = !filetypes || filetypes === '*' || filetypes === '*.*';
     const pdfOnly = /^(\.pdf|pdf)$/i.test(filetypes);
+    const acceptAttr = pdfOnly
+      ? '.pdf,application/pdf'
+      : !isAnyFiletype
+        ? filetypes
+        : '';
     const formatLabel = pdfOnly
       ? 'Solo PDF'
-      : filetypes
+      : !isAnyFiletype
         ? filetypes
-        : 'PDF, Word, imágenes, código, ZIP';
+        : 'Cualquier formato permitido por Moodle';
 
     if (breadcrumbEl) {
       breadcrumbEl.textContent = `${courseName.toUpperCase()} • ${
@@ -785,9 +839,6 @@ import { routePath } from '../lib/routes';
 
     const uploadCard = document.createElement('div');
     uploadCard.className = 'act-card act-upload-card';
-    const acceptAttr = pdfOnly
-      ? '.pdf,application/pdf'
-      : '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.gif,.webp,.zip,.rar,.txt,.py';
     uploadCard.innerHTML = `
       <div class="act-upload-head">
         <div>
@@ -802,7 +853,7 @@ import { routePath } from '../lib/routes';
       </div>
 
       <label class="act-dropzone" for="uax-act-file-input">
-        <input id="uax-act-file-input" type="file" accept="${acceptAttr}" multiple hidden />
+        <input id="uax-act-file-input" type="file" ${acceptAttr ? `accept="${acceptAttr}"` : ''} multiple hidden />
         <div class="act-dropzone__icon">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96ZM14 13v4h-4v-4H7l5-5 5 5h-3Z" />
@@ -815,6 +866,12 @@ import { routePath } from '../lib/routes';
             : 'Se enviará directamente a Moodle UAC'
         }</span>
       </label>
+
+      <div class="imgpdf-trigger-row">
+        <button type="button" id="uax-up-imgpdf-btn" class="act-btn act-btn--ghost imgpdf-trigger-btn">
+          📷 Unir imágenes a PDF (en secuencia)
+        </button>
+      </div>
 
       <div id="uax-up-files-list" class="act-up-files"></div>
 
@@ -911,21 +968,61 @@ import { routePath } from '../lib/routes';
         info.appendChild(st);
         info.appendChild(sm);
 
+        const acts = document.createElement('div');
+        acts.className = 'act-file-row__btns';
+
+        const renameBtn = document.createElement('button');
+        renameBtn.type = 'button';
+        renameBtn.title = 'Renombrar archivo';
+        renameBtn.textContent = '✎';
+        renameBtn.addEventListener('click', () => {
+          const nextRaw = window.prompt('Nuevo nombre del archivo:', f.name);
+          if (!nextRaw) return;
+          const clean = nextRaw.trim().replace(/[\\/:*?"<>|]+/g, '_');
+          if (!clean) return;
+          const origDot = f.name.lastIndexOf('.');
+          const origExt = origDot > 0 ? f.name.slice(origDot) : '';
+          const finalName = !clean.includes('.') && origExt ? `${clean}${origExt}` : clean;
+          selectedFiles[idx] = new File([f], finalName, {
+            type: f.type,
+            lastModified: f.lastModified,
+          });
+          refreshPickedList();
+        });
+
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
+        delBtn.title = 'Quitar archivo';
         delBtn.textContent = '✕';
         delBtn.addEventListener('click', () => {
           selectedFiles.splice(idx, 1);
           refreshPickedList();
         });
 
+        acts.appendChild(renameBtn);
+        acts.appendChild(delBtn);
         row.appendChild(info);
-        row.appendChild(delBtn);
+        row.appendChild(acts);
         filesListEl.appendChild(row);
       });
     };
 
     refreshPickedList();
+
+    document.getElementById('uax-up-imgpdf-btn')?.addEventListener('click', () => {
+      openImgPdfStudio(data.title, (pdfFile) => {
+        if (maxFilesLimit > 0 && getKeptCount() + selectedFiles.length >= maxFilesLimit) {
+          window.dispatchEvent(
+            new CustomEvent('uax:toast', {
+              detail: `Límite de ${maxFilesLimit} archivo(s). Quita uno primero.`,
+            })
+          );
+          return;
+        }
+        selectedFiles.push(pdfFile);
+        refreshPickedList();
+      });
+    });
 
     fileInput?.addEventListener('change', () => {
       const incoming = Array.from(fileInput.files || []);
@@ -1551,15 +1648,18 @@ import { routePath } from '../lib/routes';
 
       if (!isSubmitted && !isGraded && !canEdit) {
         const filetypes = (assignment?.filetypes || '').trim();
+        const isAnyFiletype = !filetypes || filetypes === '*' || filetypes === '*.*';
         const pdfOnly = /^(\.pdf|pdf)$/i.test(filetypes);
         const acceptAttr = pdfOnly
           ? '.pdf,application/pdf'
-          : '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.gif,.webp,.zip,.rar,.txt,.py';
+          : !isAnyFiletype
+            ? filetypes
+            : '';
         const allowedHint = pdfOnly
           ? 'Solo PDF (máx. 10 MB)'
-          : filetypes
+          : !isAnyFiletype
             ? `${filetypes} (máx. 10 MB)`
-            : 'PDF, Word, Excel, ZIP o imagen (máx. 10 MB)';
+            : 'Cualquier formato permitido por Moodle (máx. 10 MB)';
 
         const watchCard = document.createElement('div');
         watchCard.id = 'uax-watch-form-card';
@@ -1571,7 +1671,7 @@ import { routePath } from '../lib/routes';
           }</h3>
           <p class="act-instructions">Si el docente vuelve a habilitar la entrega, el servidor enviará automáticamente tu archivo cada 12s durante 12 horas.</p>
           <label class="act-dropzone" for="uax-watch-file-input">
-            <input id="uax-watch-file-input" type="file" accept="${acceptAttr}" hidden />
+            <input id="uax-watch-file-input" type="file" ${acceptAttr ? `accept="${acceptAttr}"` : ''} hidden />
             <div class="act-dropzone__icon">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96ZM14 13v4h-4v-4H7l5-5 5 5h-3Z" />
@@ -1580,6 +1680,11 @@ import { routePath } from '../lib/routes';
             <strong id="uax-watch-file-lbl">Toca para adjuntar tu archivo</strong>
             <span>${allowedHint}</span>
           </label>
+          <div class="imgpdf-trigger-row">
+            <button type="button" id="uax-watch-imgpdf-btn" class="act-btn act-btn--ghost imgpdf-trigger-btn">
+              📷 Unir imágenes a PDF (en secuencia)
+            </button>
+          </div>
           <label class="act-watch-check">
             <input id="uax-watch-consent" type="checkbox" ${isWatchActive ? 'checked' : ''} />
             <span>Autorizo el envío automático al reabrirse</span>
@@ -1601,6 +1706,15 @@ import { routePath } from '../lib/routes';
           if (watchFile && wLbl) {
             wLbl.textContent = `${watchFile.name} (${formatBytesHuman(watchFile.size)})`;
           }
+        });
+
+        document.getElementById('uax-watch-imgpdf-btn')?.addEventListener('click', () => {
+          openImgPdfStudio(data.title, (pdfFile) => {
+            watchFile = pdfFile;
+            if (wLbl) {
+              wLbl.textContent = `${pdfFile.name} (${formatBytesHuman(pdfFile.size)})`;
+            }
+          });
         });
 
         wBtn?.addEventListener('click', async () => {
@@ -1837,6 +1951,241 @@ import { routePath } from '../lib/routes';
       if (refreshBtn) refreshBtn.classList.remove('is-spinning');
     }
   }
+
+  // === Estudio Imágenes -> PDF en secuencia ===
+  const imgPdfModal = document.getElementById('uax-imgpdf-modal');
+  const imgPdfInput = document.getElementById('uax-imgpdf-input') as HTMLInputElement | null;
+  const imgPdfList = document.getElementById('uax-imgpdf-list');
+  const imgPdfNameInput = document.getElementById('uax-imgpdf-name') as HTMLInputElement | null;
+  const imgPdfStatus = document.getElementById('uax-imgpdf-status');
+  const imgPdfClearBtn = document.getElementById('uax-imgpdf-clear') as HTMLButtonElement | null;
+  const imgPdfBuildBtn = document.getElementById('uax-imgpdf-build') as HTMLButtonElement | null;
+  const imgPdfAcademicBtn = document.getElementById('uax-imgpdf-academic-btn') as HTMLButtonElement | null;
+
+  type ImgPdfStudioEntry = ImagePdfItem & { thumbUrl: string };
+  let imgPdfEntries: ImgPdfStudioEntry[] = [];
+  let imgPdfOnDone: ((file: File) => void) | null = null;
+  let imgPdfTaskTitle = 'ENTREGA';
+
+  const makeAcademicName = async (taskTitle: string) => {
+    const st = await loadUaxState().catch(() => null);
+    const last = (st?.profile?.lastName || 'ESTUDIANTE')
+      .split(/\s+/)[0]
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '');
+    const courseToken = courseName
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 18);
+    const taskToken = (taskTitle || 'TAREA')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 18);
+    return `${last || 'UAX'}_${courseToken || 'CURSO'}_${taskToken || 'TAREA'}.pdf`;
+  };
+
+  const renderImgPdfList = () => {
+    if (!imgPdfList) return;
+    if (imgPdfClearBtn) imgPdfClearBtn.hidden = imgPdfEntries.length === 0;
+    imgPdfList.innerHTML = '';
+
+    if (imgPdfEntries.length === 0) {
+      imgPdfList.innerHTML = `<div class="imgpdf-empty">No hay imágenes agregadas todavía. Toca "+ Agregar fotos" para seleccionar en orden.</div>`;
+      return;
+    }
+
+    imgPdfEntries.forEach((entry, idx) => {
+      const row = document.createElement('div');
+      row.className = 'imgpdf-item';
+
+      const thumb = document.createElement('img');
+      thumb.src = entry.thumbUrl;
+      thumb.alt = entry.file.name;
+      thumb.className = 'imgpdf-thumb';
+      thumb.style.transform = `rotate(${entry.rotationDeg}deg)`;
+
+      const info = document.createElement('div');
+      info.className = 'imgpdf-info';
+      const badge = document.createElement('span');
+      badge.className = 'imgpdf-seq';
+      badge.textContent = `#${idx + 1}`;
+      const title = document.createElement('strong');
+      title.textContent = entry.file.name;
+      const meta = document.createElement('small');
+      meta.textContent = `${(entry.file.size / 1024).toFixed(0)} KB · ${entry.rotationDeg}°`;
+      info.appendChild(badge);
+      info.appendChild(title);
+      info.appendChild(meta);
+
+      const ctrls = document.createElement('div');
+      ctrls.className = 'imgpdf-ctrls';
+
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.textContent = '↑';
+      upBtn.disabled = idx === 0;
+      upBtn.title = 'Subir en secuencia';
+      upBtn.addEventListener('click', () => {
+        if (idx === 0) return;
+        const [moved] = imgPdfEntries.splice(idx, 1);
+        imgPdfEntries.splice(idx - 1, 0, moved);
+        renderImgPdfList();
+      });
+
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button';
+      downBtn.textContent = '↓';
+      downBtn.disabled = idx === imgPdfEntries.length - 1;
+      downBtn.title = 'Bajar en secuencia';
+      downBtn.addEventListener('click', () => {
+        if (idx >= imgPdfEntries.length - 1) return;
+        const [moved] = imgPdfEntries.splice(idx, 1);
+        imgPdfEntries.splice(idx + 1, 0, moved);
+        renderImgPdfList();
+      });
+
+      const rotBtn = document.createElement('button');
+      rotBtn.type = 'button';
+      rotBtn.textContent = '↻';
+      rotBtn.title = 'Rotar 90°';
+      rotBtn.addEventListener('click', () => {
+        entry.rotationDeg = (entry.rotationDeg + 90) % 360;
+        renderImgPdfList();
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.textContent = '✕';
+      delBtn.title = 'Quitar imagen';
+      delBtn.addEventListener('click', () => {
+        URL.revokeObjectURL(entry.thumbUrl);
+        imgPdfEntries.splice(idx, 1);
+        renderImgPdfList();
+      });
+
+      ctrls.appendChild(upBtn);
+      ctrls.appendChild(downBtn);
+      ctrls.appendChild(rotBtn);
+      ctrls.appendChild(delBtn);
+
+      row.appendChild(thumb);
+      row.appendChild(info);
+      row.appendChild(ctrls);
+      imgPdfList.appendChild(row);
+    });
+  };
+
+  const closeImgPdfStudio = () => {
+    imgPdfModal?.classList.remove('is-open');
+    for (const entry of imgPdfEntries) {
+      try {
+        URL.revokeObjectURL(entry.thumbUrl);
+      } catch {}
+    }
+    imgPdfEntries = [];
+    imgPdfOnDone = null;
+  };
+
+  function openImgPdfStudio(taskTitle: string, onDone: (file: File) => void) {
+    imgPdfTaskTitle = taskTitle || hintTitle || 'ENTREGA';
+    imgPdfOnDone = onDone;
+    for (const entry of imgPdfEntries) {
+      try {
+        URL.revokeObjectURL(entry.thumbUrl);
+      } catch {}
+    }
+    imgPdfEntries = [];
+    if (imgPdfStatus) imgPdfStatus.hidden = true;
+    renderImgPdfList();
+    void makeAcademicName(imgPdfTaskTitle).then((suggested) => {
+      if (imgPdfNameInput && !imgPdfNameInput.value.trim()) {
+        imgPdfNameInput.value = suggested;
+      } else if (imgPdfNameInput) {
+        imgPdfNameInput.value = suggested;
+      }
+    });
+    imgPdfModal?.classList.add('is-open');
+  }
+
+  document.getElementById('uax-imgpdf-close')?.addEventListener('click', closeImgPdfStudio);
+  document.getElementById('uax-imgpdf-cancel')?.addEventListener('click', closeImgPdfStudio);
+  imgPdfModal?.addEventListener('click', (e) => {
+    if (e.target === imgPdfModal) closeImgPdfStudio();
+  });
+
+  imgPdfAcademicBtn?.addEventListener('click', async () => {
+    if (imgPdfNameInput) {
+      imgPdfNameInput.value = await makeAcademicName(imgPdfTaskTitle);
+    }
+  });
+
+  imgPdfClearBtn?.addEventListener('click', () => {
+    for (const entry of imgPdfEntries) URL.revokeObjectURL(entry.thumbUrl);
+    imgPdfEntries = [];
+    renderImgPdfList();
+  });
+
+  imgPdfInput?.addEventListener('change', () => {
+    const incoming = Array.from(imgPdfInput.files || []);
+    for (const file of incoming) {
+      if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name)) {
+        continue;
+      }
+      imgPdfEntries.push({
+        file,
+        rotationDeg: 0,
+        thumbUrl: URL.createObjectURL(file),
+      });
+    }
+    imgPdfInput.value = '';
+    renderImgPdfList();
+  });
+
+  imgPdfBuildBtn?.addEventListener('click', async () => {
+    if (imgPdfEntries.length === 0) {
+      window.dispatchEvent(new CustomEvent('uax:toast', { detail: 'Agrega al menos 1 imagen primero' }));
+      return;
+    }
+    if (!imgPdfOnDone) return;
+    if (imgPdfBuildBtn) {
+      imgPdfBuildBtn.disabled = true;
+      imgPdfBuildBtn.textContent = 'Generando PDF...';
+    }
+    if (imgPdfStatus) {
+      imgPdfStatus.hidden = false;
+      imgPdfStatus.textContent = 'Iniciando compresión en secuencia...';
+    }
+    try {
+      const targetName = (imgPdfNameInput?.value || 'ENTREGA_UAX.pdf').trim();
+      const result = await buildOrderedPdfFromImages(
+        imgPdfEntries.map((e) => ({ file: e.file, rotationDeg: e.rotationDeg })),
+        targetName,
+        (label) => {
+          if (imgPdfStatus) imgPdfStatus.textContent = label;
+        }
+      );
+      const cb = imgPdfOnDone;
+      closeImgPdfStudio();
+      cb(result.file);
+      window.dispatchEvent(
+        new CustomEvent('uax:toast', {
+          detail: `PDF creado (${result.pageCount} pág · ${(result.bytes / 1024).toFixed(0)} KB) ✓`,
+        })
+      );
+    } catch (err) {
+      if (imgPdfStatus) {
+        imgPdfStatus.hidden = false;
+        imgPdfStatus.textContent = err instanceof Error ? err.message : 'No se pudo generar el PDF';
+      }
+    } finally {
+      if (imgPdfBuildBtn) {
+        imgPdfBuildBtn.disabled = false;
+        imgPdfBuildBtn.textContent = 'Crear PDF y adjuntar';
+      }
+    }
+  });
 
   document.getElementById('uax-act-refresh')?.addEventListener('click', () => loadActivityLive(true));
   document.getElementById('uax-fp-close')?.addEventListener('click', () => fpModal?.classList.remove('is-open'));
@@ -2842,5 +3191,178 @@ import { routePath } from '../lib/routes';
     max-height: 360px;
     border-radius: 12px;
     background: #000000;
+  }
+
+  :global(.imgpdf-trigger-row) {
+    display: flex;
+    margin: 8px 0 4px;
+  }
+
+  :global(.imgpdf-trigger-btn) {
+    width: 100%;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.78rem;
+  }
+
+  .imgpdf-body {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 4px 0 10px;
+  }
+
+  .imgpdf-hint {
+    font-size: 0.76rem;
+    color: #94a3b8;
+    line-height: 1.45;
+  }
+
+  .imgpdf-toolbar {
+    display: flex;
+    gap: 8px;
+  }
+
+  .imgpdf-add-lbl {
+    flex: 1;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .imgpdf-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 250px;
+    overflow-y: auto;
+  }
+
+  :global(.imgpdf-empty) {
+    padding: 16px;
+    border-radius: 14px;
+    border: 1px dashed rgba(148, 163, 184, 0.35);
+    text-align: center;
+    font-size: 0.76rem;
+    color: #94a3b8;
+  }
+
+  :global(.imgpdf-item) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  :global(.imgpdf-thumb) {
+    width: 48px;
+    height: 60px;
+    border-radius: 8px;
+    object-fit: cover;
+    background: #0f172a;
+    flex-shrink: 0;
+  }
+
+  :global(.imgpdf-info) {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  :global(.imgpdf-seq) {
+    display: inline-block;
+    width: fit-content;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(58, 227, 156, 0.16);
+    color: #6ee7b7;
+    font-size: 0.65rem;
+    font-weight: 800;
+  }
+
+  :global(.imgpdf-info strong) {
+    font-size: 0.76rem;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :global(.imgpdf-info small) {
+    font-size: 0.68rem;
+    color: #94a3b8;
+  }
+
+  :global(.imgpdf-ctrls) {
+    display: grid;
+    grid-template-columns: repeat(2, 30px);
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  :global(.imgpdf-ctrls button) {
+    width: 30px;
+    height: 28px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f8fafc;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  :global(.imgpdf-ctrls button:disabled) {
+    opacity: 0.35;
+  }
+
+  .imgpdf-name-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .imgpdf-name-lbl {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #cbd5e1;
+  }
+
+  .imgpdf-name-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .imgpdf-name-input {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    font-size: 0.8rem;
+  }
+
+  .imgpdf-academic-btn {
+    padding: 0 12px;
+    border-radius: 12px;
+    background: rgba(74, 128, 255, 0.22);
+    border: 1px solid rgba(147, 197, 253, 0.35);
+    color: #dbeafe;
+    font-size: 0.74rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .imgpdf-status {
+    font-size: 0.76rem;
+    color: #93c5fd;
+    font-weight: 600;
   }
 </style>

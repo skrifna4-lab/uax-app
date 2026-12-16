@@ -12,7 +12,7 @@ const { context = 'config', section = 'all' } = Astro.props;
 
 <div class="avp-root" data-avp-context={context} data-avp-section={section}>
   {section !== 'theme' && (
-  <div class="avp-card">
+  <div class="avp-card" data-avp-card="voice">
     <div class="avp-head">
       <div>
         <strong class="avp-title">Voz IA y Alarmas de Tareas</strong>
@@ -53,71 +53,68 @@ const { context = 'config', section = 'all' } = Astro.props;
   )}
 
   {section !== 'voice' && (
-  <div class="avp-card">
+  <div class="avp-card" data-avp-card="theme">
     <div class="avp-head">
       <div>
         <strong class="avp-title">Estilo Visual de la App</strong>
-        <p class="avp-sub" id="uax-avp-theme-desc">Descarga un estilo liviano desde el servidor y previsualízalo antes de aplicar.</p>
+        <p class="avp-sub" id="uax-avp-theme-desc">Elige tu paleta, previsualízala o personaliza el fondo por etapas.</p>
       </div>
-      <span class="avp-pill" id="uax-avp-theme-badge">UAX Clásico</span>
+      <div class="avp-head-pills">
+        <span class="avp-pill avp-step-pill" id="uax-avp-step-pill">Paso 1 de 1</span>
+        <span class="avp-pill" id="uax-avp-theme-badge">UAX Clásico</span>
+      </div>
     </div>
 
-    <div class="avp-swatches-grid" id="uax-avp-swatches" role="radiogroup" aria-label="Paletas de estilo visual">
-      {BUILTIN_THEME_CATALOG.map((t) => (
-        <button
-          type="button"
-          class="avp-swatch-btn"
-          data-theme-id={t.id}
-          title={t.name}
-          aria-label={`${t.name}: ${t.tagline}`}
-        >
-          <span
-            class="avp-circle"
-            style={`background: conic-gradient(${t.swatches[1]} 0deg 120deg, ${t.swatches[2]} 120deg 240deg, ${t.swatches[0]} 240deg 360deg);`}
-          ></span>
-          <span class="avp-swatch-name">{t.name}</span>
-        </button>
-      ))}
+    <div id="uax-avp-step-bar" class="avp-step-bar" hidden>
+      <button type="button" class="avp-step-tab is-active" data-step="1">1. Estilo</button>
+      <button type="button" class="avp-step-tab" data-step="2">2. Fondo</button>
+      <button type="button" class="avp-step-tab" data-step="3">3. Vidrio</button>
     </div>
 
-    <!-- Controles dinámicos del tema seleccionado -->
-    <div class="avp-theme-controls">
-      <div id="uax-avp-mode-wrap" class="avp-control-box" hidden>
-        <span class="avp-control-lbl">Apariencia del tema</span>
-        <div class="avp-mode-pills">
-          <button type="button" class="avp-mode-btn" data-mode="dark">Oscuro</button>
-          <button type="button" class="avp-mode-btn" data-mode="light">Claro</button>
-        </div>
+    <div id="uax-avp-stage-1" class="avp-stage">
+      <div class="avp-swatches-grid" id="uax-avp-swatches" role="radiogroup" aria-label="Paletas de estilo visual">
+        {BUILTIN_THEME_CATALOG.map((t) => (
+          <button
+            type="button"
+            class="avp-swatch-btn"
+            data-theme-id={t.id}
+            title={t.name}
+            aria-label={`${t.name}: ${t.tagline}`}
+          >
+            <span
+              class="avp-circle"
+              style={`background: conic-gradient(${t.swatches[1]} 0deg 120deg, ${t.swatches[2]} 120deg 240deg, ${t.swatches[0]} 240deg 360deg);`}
+            ></span>
+            <span class="avp-swatch-name">{t.name}</span>
+          </button>
+        ))}
       </div>
 
-      <p id="uax-avp-mode-single" class="avp-single-note" hidden>
-        Este estilo tiene modo único optimizado.
-      </p>
+      <!-- Controles dinámicos del tema seleccionado (Etapa 1) -->
+      <div class="avp-theme-controls">
+        <div id="uax-avp-mode-wrap" class="avp-control-box" hidden>
+          <span class="avp-control-lbl">Apariencia del tema</span>
+          <div class="avp-mode-pills">
+            <button type="button" class="avp-mode-btn" data-mode="dark">Oscuro</button>
+            <button type="button" class="avp-mode-btn" data-mode="light">Claro</button>
+          </div>
+        </div>
 
-      <div id="uax-avp-glass-tune" class="avp-control-box avp-control-box--col" hidden>
-        <div class="avp-wp-top">
-          <span class="avp-control-lbl">Ajuste de Vidrio (Glass / Liquid Glass)</span>
-          <button type="button" id="uax-avp-tune-reset" class="avp-mini-link">Valores base</button>
-        </div>
-        <div class="avp-slider-box">
-          <div class="avp-slider-row">
-            <span class="avp-slider-lbl">Refracción (Blur)</span>
-            <strong id="uax-avp-blur-val">4 px</strong>
-          </div>
-          <input type="range" id="uax-avp-blur-slider" class="avp-range" min="0" max="14" step="0.5" value="4" />
-        </div>
-        <div class="avp-slider-box">
-          <div class="avp-slider-row">
-            <span class="avp-slider-lbl">Transparencia / Tinte</span>
-            <strong id="uax-avp-alpha-val">100%</strong>
-          </div>
-          <input type="range" id="uax-avp-alpha-slider" class="avp-range" min="20" max="100" step="2" value="100" />
-        </div>
+        <p id="uax-avp-mode-single" class="avp-single-note" hidden>
+          Este estilo tiene modo único optimizado.
+        </p>
       </div>
+    </div>
 
-      <div id="uax-avp-wallpaper-wrap" class="avp-control-box avp-control-box--col" hidden>
+    <div id="uax-avp-stage-2" class="avp-stage" hidden>
+      <div id="uax-avp-wallpaper-wrap" class="avp-control-box avp-control-box--col avp-wp-stage-box" hidden>
+        <div id="uax-avp-img-loading" class="avp-img-loading" hidden>
+          <span class="avp-img-spinner" aria-hidden="true"></span>
+          <span id="uax-avp-img-loading-text">Cargando imagen para recorte...</span>
+        </div>
+
         <div class="avp-wp-top">
-          <span class="avp-control-lbl">Fondo personalizable (solo Glass / Liquid Glass)</span>
+          <span class="avp-control-lbl">Fondo personalizable (Glass / Liquid Glass)</span>
           <button type="button" id="uax-avp-wp-reset" class="avp-mini-link">Restaurar original</button>
         </div>
         <div class="avp-wp-presets" id="uax-avp-wp-presets"></div>
@@ -152,12 +149,41 @@ const { context = 'config', section = 'all' } = Astro.props;
       </div>
     </div>
 
-    <div class="avp-actions">
+    <div id="uax-avp-stage-3" class="avp-stage" hidden>
+      <div id="uax-avp-glass-tune" class="avp-control-box avp-control-box--col" hidden>
+        <div class="avp-wp-top">
+          <span class="avp-control-lbl">Ajuste de Vidrio (Glass / Liquid Glass)</span>
+          <button type="button" id="uax-avp-tune-reset" class="avp-mini-link">Valores base</button>
+        </div>
+        <div class="avp-slider-box">
+          <div class="avp-slider-row">
+            <span class="avp-slider-lbl">Refracción (Blur)</span>
+            <strong id="uax-avp-blur-val">4 px</strong>
+          </div>
+          <input type="range" id="uax-avp-blur-slider" class="avp-range" min="0" max="14" step="0.5" value="4" />
+        </div>
+        <div class="avp-slider-box">
+          <div class="avp-slider-row">
+            <span class="avp-slider-lbl">Transparencia / Tinte</span>
+            <strong id="uax-avp-alpha-val">100%</strong>
+          </div>
+          <input type="range" id="uax-avp-alpha-slider" class="avp-range" min="20" max="100" step="2" value="100" />
+        </div>
+      </div>
+    </div>
+
+    <div class="avp-actions avp-actions--wizard">
+      <button type="button" id="uax-avp-step-back" class="avp-btn-secondary" hidden>
+        ← Atrás
+      </button>
       <button type="button" id="uax-avp-preview-btn" class="avp-btn-secondary">
-        Vista previa en vivo
+        Vista previa
+      </button>
+      <button type="button" id="uax-avp-step-next" class="avp-btn-primary" hidden>
+        Siguiente →
       </button>
       <button type="button" id="uax-avp-apply-btn" class="avp-btn-primary">
-        Descargar y aplicar
+        Guardar y aplicar
       </button>
     </div>
     <p id="uax-avp-status" class="avp-status" hidden></p>
@@ -378,6 +404,16 @@ const { context = 'config', section = 'all' } = Astro.props;
     const applyBtn = document.getElementById('uax-avp-apply-btn') as HTMLButtonElement | null;
     const statusEl = document.getElementById('uax-avp-status');
 
+    const stepPill = document.getElementById('uax-avp-step-pill');
+    const stepBar = document.getElementById('uax-avp-step-bar');
+    const stage1 = document.getElementById('uax-avp-stage-1');
+    const stage2 = document.getElementById('uax-avp-stage-2');
+    const stage3 = document.getElementById('uax-avp-stage-3');
+    const stepBackBtn = document.getElementById('uax-avp-step-back') as HTMLButtonElement | null;
+    const stepNextBtn = document.getElementById('uax-avp-step-next') as HTMLButtonElement | null;
+    const imgLoadingEl = document.getElementById('uax-avp-img-loading');
+    const imgLoadingTextEl = document.getElementById('uax-avp-img-loading-text');
+
     const cropModal = document.getElementById('uax-wp-crop-modal');
     const cropStage = document.getElementById('uax-wp-crop-stage') as HTMLElement | null;
     const cropImg = document.getElementById('uax-wp-crop-img') as HTMLImageElement | null;
@@ -403,6 +439,14 @@ const { context = 'config', section = 'all' } = Astro.props;
     let selectedThemeId = initialPrefs.themeId || 'default';
     let selectedMode: ThemeMode = initialPrefs.mode || 'dark';
     let selectedWallpaper = initialPrefs.wallpaperValue || '';
+    let themeWizardStep: 1 | 2 | 3 = 1;
+    let activeBlobUrl: string | null = null;
+
+    const showImgLoading = (visible: boolean, label = 'Cargando imagen para recorte...') => {
+      if (!imgLoadingEl) return;
+      imgLoadingEl.hidden = !visible;
+      if (imgLoadingTextEl && label) imgLoadingTextEl.textContent = label;
+    };
 
     const setStatus = (msg: string, isError = false) => {
       if (!statusEl) return;
@@ -576,6 +620,34 @@ const { context = 'config', section = 'all' } = Astro.props;
           })
           .join('');
       }
+
+      if (!meta.supportsWallpaper) {
+        themeWizardStep = 1;
+      }
+
+      const isMulti = Boolean(meta.supportsWallpaper);
+      if (stepBar) stepBar.hidden = !isMulti;
+      if (stepPill) {
+        stepPill.textContent = isMulti ? `Paso ${themeWizardStep} de 3` : 'Paso 1 de 1';
+      }
+      stepBar?.querySelectorAll<HTMLButtonElement>('.avp-step-tab').forEach((btn) => {
+        btn.classList.toggle('is-active', Number(btn.dataset.step) === themeWizardStep);
+      });
+
+      if (stage1) stage1.hidden = isMulti && themeWizardStep !== 1;
+      if (stage2) stage2.hidden = !isMulti || themeWizardStep !== 2;
+      if (stage3) stage3.hidden = !isMulti || themeWizardStep !== 3;
+
+      if (stepBackBtn) stepBackBtn.hidden = !isMulti || themeWizardStep === 1;
+      const onFinalStage = !isMulti || themeWizardStep === 3;
+      if (stepNextBtn) {
+        stepNextBtn.hidden = onFinalStage;
+        stepNextBtn.textContent = themeWizardStep === 1 ? 'Siguiente: Fondo →' : 'Siguiente: Vidrio →';
+      }
+      if (applyBtn) {
+        applyBtn.hidden = !onFinalStage;
+        applyBtn.textContent = isMulti ? 'Guardar y aplicar' : 'Descargar y aplicar';
+      }
     };
 
     const syncTuningUiAndDom = (persist = false) => {
@@ -689,8 +761,38 @@ const { context = 'config', section = 'all' } = Astro.props;
       selectedThemeId = btn.dataset.themeId;
       const meta = findThemeMeta(selectedThemeId, catalog);
       selectedMode = meta.defaultMode;
+      themeWizardStep = 1;
       renderThemeSelectionUi();
-      setStatus(`Seleccionado: ${meta.name}. Toca "Vista previa en vivo" o "Descargar y aplicar".`);
+      setStatus(
+        meta.supportsWallpaper
+          ? `Seleccionado: ${meta.name}. Toca "Siguiente: Fondo →" para elegir wallpaper y vidrio.`
+          : `Seleccionado: ${meta.name}. Toca "Vista previa" o "Descargar y aplicar".`
+      );
+    });
+
+    stepBar?.addEventListener('click', (e) => {
+      const btn = (e.target as Element | null)?.closest('.avp-step-tab') as HTMLButtonElement | null;
+      const step = Number(btn?.dataset.step || 0);
+      if (step >= 1 && step <= 3) {
+        themeWizardStep = step as 1 | 2 | 3;
+        renderThemeSelectionUi();
+      }
+    });
+
+    stepBackBtn?.addEventListener('click', () => {
+      if (themeWizardStep > 1) {
+        themeWizardStep = (themeWizardStep - 1) as 1 | 2 | 3;
+        renderThemeSelectionUi();
+      }
+    });
+
+    stepNextBtn?.addEventListener('click', () => {
+      const meta = findThemeMeta(selectedThemeId, catalog);
+      if (!meta.supportsWallpaper) return;
+      if (themeWizardStep < 3) {
+        themeWizardStep = (themeWizardStep + 1) as 1 | 2 | 3;
+        renderThemeSelectionUi();
+      }
     });
 
     modeWrap?.addEventListener('click', (e) => {
@@ -750,16 +852,18 @@ const { context = 'config', section = 'all' } = Astro.props;
       cropZoom = 1;
       if (cropZoomInput) cropZoomInput.value = '1';
       cropImg.onload = () => {
+        showImgLoading(false);
         renderCropTransform();
+        cropModal.hidden = false;
+        cropModal.classList.add('is-open');
       };
       cropImg.onerror = () => {
+        showImgLoading(false);
         cropModal.classList.remove('is-open');
         cropModal.hidden = true;
         setStatus('No se pudo cargar esa imagen para recorte', true);
       };
       cropImg.src = srcUrl;
-      cropModal.hidden = false;
-      cropModal.classList.add('is-open');
     };
 
     const closeCropModal = () => {
@@ -828,14 +932,22 @@ const { context = 'config', section = 'all' } = Astro.props;
     wpFileInput?.addEventListener('change', () => {
       const file = wpFileInput.files?.[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        openCropModalForSrc(String(reader.result || ''));
-      };
-      reader.onerror = () => {
-        setStatus('No se pudo leer la imagen de galería', true);
-      };
-      reader.readAsDataURL(file);
+      showImgLoading(true, 'Procesando imagen de tu galería...');
+      try {
+        if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
+        activeBlobUrl = URL.createObjectURL(file);
+        openCropModalForSrc(activeBlobUrl);
+      } catch {
+        const reader = new FileReader();
+        reader.onload = () => {
+          openCropModalForSrc(String(reader.result || ''));
+        };
+        reader.onerror = () => {
+          showImgLoading(false);
+          setStatus('No se pudo leer la imagen de galería', true);
+        };
+        reader.readAsDataURL(file);
+      }
       wpFileInput.value = '';
     });
 
@@ -905,21 +1017,21 @@ const { context = 'config', section = 'all' } = Astro.props;
       const proxyPath = btn?.dataset.proxy;
       if (!proxyPath) return;
       const base = await getApiBaseUrl();
+      showImgLoading(true, 'Descargando wallpaper en alta calidad...');
       if (pinStatus) {
         pinStatus.hidden = false;
-        pinStatus.textContent = 'Cargando imagen en alta calidad para recorte...';
+        pinStatus.textContent = 'Descargando wallpaper para encuadrarlo...';
       }
       try {
         const imgRes = await fetch(`${base}${proxyPath}`);
         if (!imgRes.ok) throw new Error(`HTTP ${imgRes.status}`);
         const blob = await imgRes.blob();
-        const reader = new FileReader();
-        reader.onload = () => {
-          if (pinStatus) pinStatus.textContent = 'Ajusta el encuadre y confirma ✓';
-          openCropModalForSrc(String(reader.result || ''));
-        };
-        reader.readAsDataURL(blob);
+        if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
+        activeBlobUrl = URL.createObjectURL(blob);
+        if (pinStatus) pinStatus.textContent = 'Ajusta el encuadre y confirma ✓';
+        openCropModalForSrc(activeBlobUrl);
       } catch {
+        showImgLoading(false);
         setStatus('No se pudo descargar ese fondo de Pinterest. Prueba otro resultado.', true);
       }
     });
@@ -1839,5 +1951,105 @@ const { context = 'config', section = 'all' } = Astro.props;
   .wp-crop-apply {
     background: #3b82f6;
     color: #ffffff;
+  }
+
+  .avp-head-pills {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .avp-step-pill {
+    background: rgba(58, 227, 156, 0.14);
+    border-color: rgba(58, 227, 156, 0.34);
+    color: #6ee7b7;
+  }
+
+  .avp-step-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 12px;
+    padding: 4px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .avp-step-bar[hidden],
+  .avp-stage[hidden],
+  .avp-btn-secondary[hidden],
+  .avp-btn-primary[hidden] {
+    display: none;
+  }
+
+  .avp-step-tab {
+    padding: 7px 6px;
+    border-radius: 10px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #94a3b8;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .avp-step-tab.is-active {
+    background: rgba(74, 128, 255, 0.24);
+    color: #ffffff;
+    border: 1px solid rgba(147, 197, 253, 0.35);
+  }
+
+  .avp-actions--wizard {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .avp-actions--wizard > button {
+    flex: 1 1 auto;
+  }
+
+  .avp-wp-stage-box {
+    position: relative;
+  }
+
+  .avp-img-loading {
+    position: absolute;
+    inset: 0;
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border-radius: 16px;
+    background: rgba(7, 11, 22, 0.86);
+    backdrop-filter: blur(8px);
+    color: #e2e8f0;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-align: center;
+    padding: 16px;
+  }
+
+  .avp-img-loading[hidden] {
+    display: none;
+  }
+
+  .avp-img-spinner {
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    border: 3px solid rgba(147, 197, 253, 0.25);
+    border-top-color: #60a5fa;
+    animation: avpSpin 0.8s linear infinite;
+  }
+
+  @keyframes avpSpin {
+    to {
+      transform: rotate(360deg);
+    }
   }
 </style>

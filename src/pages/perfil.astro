@@ -11,16 +11,22 @@ import AppearanceAndVoicePicker from '../components/AppearanceAndVoicePicker.ast
     <header class="profile-modern__head">
       <div class="profile-modern__brand">
         <CondorLogo size={38} color="#FFFFFF" />
-        <span class="profile-modern__step">PASO FINAL · PERFIL</span>
+        <span id="uax-pf-header-step" class="profile-modern__step">PASO 1 DE 3 · IDENTIDAD</span>
       </div>
-      <h1 class="profile-modern__title">Configura tu perfil</h1>
-      <p class="profile-modern__sub">
-        Verifica tu nombre y elige la voz de tu asistente UAX.
+      <h1 id="uax-pf-header-title" class="profile-modern__title">Configura tu perfil</h1>
+      <p id="uax-pf-header-sub" class="profile-modern__sub">
+        Verifica tus datos oficiales UAC antes de configurar la voz y el estilo.
       </p>
     </header>
 
+    <div id="uax-pf-wizard-bar" class="pf-wizard-bar" role="tablist" aria-label="Etapas del perfil">
+      <button type="button" class="pf-wizard-step is-active" data-pf-step="1">1. Identidad</button>
+      <button type="button" class="pf-wizard-step" data-pf-step="2">2. Voz IA</button>
+      <button type="button" class="pf-wizard-step" data-pf-step="3">3. Estilo</button>
+    </div>
+
     <!-- Foto del estudiante sincronizada desde ERP UAC -->
-    <div class="profile-avatar-card">
+    <div id="uax-pf-avatar-card" class="profile-avatar-card">
       <div class="profile-avatar-card__ring">
         <img
           id="uax-profile-avatar"
@@ -33,39 +39,52 @@ import AppearanceAndVoicePicker from '../components/AppearanceAndVoicePicker.ast
     </div>
 
     <form id="uax-profile-form" class="profile-modern__form">
-      <div class="pf-row">
-        <div class="pf-field">
-          <label for="uax-input-firstname" class="pf-label">Nombre(s)</label>
-          <input
-            id="uax-input-firstname"
-            type="text"
-            class="pf-control"
-            value="Joseph Anthony"
-            placeholder="Ej. Joseph Anthony"
-            autocomplete="given-name"
-            required
-          />
+      <div id="uax-pf-identity-box" class="pf-identity-box">
+        <div class="pf-identity-head">
+          <span class="pf-locked-badge">🔒 Datos oficiales UAC · No editables</span>
         </div>
+        <div class="pf-row">
+          <div class="pf-field">
+            <label for="uax-input-firstname" class="pf-label">Nombre(s)</label>
+            <input
+              id="uax-input-firstname"
+              type="text"
+              class="pf-control pf-locked-field"
+              value="Joseph Anthony"
+              placeholder="Ej. Joseph Anthony"
+              autocomplete="given-name"
+              readonly
+              disabled
+              required
+            />
+          </div>
 
-        <div class="pf-field">
-          <label for="uax-input-lastname" class="pf-label">Apellidos</label>
-          <input
-            id="uax-input-lastname"
-            type="text"
-            class="pf-control"
-            value="Quispe Condori"
-            placeholder="Ej. Quispe Condori"
-            autocomplete="family-name"
-            required
-          />
+          <div class="pf-field">
+            <label for="uax-input-lastname" class="pf-label">Apellidos</label>
+            <input
+              id="uax-input-lastname"
+              type="text"
+              class="pf-control pf-locked-field"
+              value="Quispe Condori"
+              placeholder="Ej. Quispe Condori"
+              autocomplete="family-name"
+              readonly
+              disabled
+              required
+            />
+          </div>
         </div>
       </div>
 
       <AppearanceAndVoicePicker context="perfil" />
 
-      <div class="pf-preview-box">
+      <div id="uax-pf-preview-box" class="pf-preview-box">
         <span class="pf-preview-box__tag">Saludo de bienvenida offline</span>
         <p id="uax-welcome-preview" class="pf-preview-box__text"></p>
+      </div>
+
+      <div id="uax-pf-theme-redirect-note" class="pf-theme-note" hidden>
+        <span>El estilo visual y fondo de pantalla se personalizan desde <strong>Configuración → Estilo Visual</strong>.</span>
       </div>
 
       <div id="uax-synth-status" class="pf-synth-status" hidden>
@@ -73,10 +92,14 @@ import AppearanceAndVoicePicker from '../components/AppearanceAndVoicePicker.ast
         <span id="uax-synth-status-text">Generando voz de bienvenida...</span>
       </div>
 
-      <button type="submit" id="uax-profile-submit" class="pf-submit">
-        <span>Generar bienvenida y entrar</span>
-        <span>→</span>
-      </button>
+      <div id="uax-pf-nav-row" class="pf-nav-row">
+        <button type="button" id="uax-pf-prev-btn" class="pf-nav-back" hidden>← Atrás</button>
+        <button type="button" id="uax-pf-next-btn" class="pf-submit">Siguiente: Voz IA →</button>
+        <button type="submit" id="uax-profile-submit" class="pf-submit" hidden>
+          <span id="uax-pf-submit-label">Guardar y entrar al Panel</span>
+          <span>→</span>
+        </button>
+      </div>
     </form>
 
     <footer class="profile-modern__footer">
@@ -110,9 +133,124 @@ import AppearanceAndVoicePicker from '../components/AppearanceAndVoicePicker.ast
     const avatarBadge = document.getElementById('uax-profile-avatar-badge');
     const previewEl = document.getElementById('uax-welcome-preview');
     const submitBtn = document.getElementById('uax-profile-submit') as HTMLButtonElement | null;
+    const submitLabel = document.getElementById('uax-pf-submit-label');
     const statusBox = document.getElementById('uax-synth-status');
     const statusText = document.getElementById('uax-synth-status-text');
     const form = document.getElementById('uax-profile-form');
+
+    const headerStep = document.getElementById('uax-pf-header-step');
+    const headerTitle = document.getElementById('uax-pf-header-title');
+    const headerSub = document.getElementById('uax-pf-header-sub');
+    const wizardBar = document.getElementById('uax-pf-wizard-bar');
+    const avatarCard = document.getElementById('uax-pf-avatar-card');
+    const identityBox = document.getElementById('uax-pf-identity-box');
+    const previewBox = document.getElementById('uax-pf-preview-box');
+    const themeRedirectNote = document.getElementById('uax-pf-theme-redirect-note');
+    const prevBtn = document.getElementById('uax-pf-prev-btn') as HTMLButtonElement | null;
+    const nextBtn = document.getElementById('uax-pf-next-btn') as HTMLButtonElement | null;
+    const voiceCard = document.querySelector('[data-avp-card="voice"]') as HTMLElement | null;
+    const themeCard = document.querySelector('[data-avp-card="theme"]') as HTMLElement | null;
+
+    const isEditMode = new URLSearchParams(window.location.search).get('edit') === '1';
+    let pfStep = 1;
+
+    const renderProfileStage = () => {
+      if (isEditMode) {
+        if (wizardBar) wizardBar.hidden = true;
+        if (headerStep) headerStep.textContent = 'AJUSTES DE PERFIL';
+        if (headerTitle) headerTitle.textContent = 'Editar perfil';
+        if (headerSub) headerSub.textContent = 'Identidad oficial UAC verificada y preferencias de voz asistente.';
+        if (avatarCard) avatarCard.hidden = false;
+        if (identityBox) identityBox.hidden = false;
+        if (voiceCard) {
+          voiceCard.hidden = false;
+          voiceCard.style.display = '';
+        }
+        if (previewBox) previewBox.hidden = false;
+        if (themeCard) {
+          themeCard.hidden = true;
+          themeCard.style.display = 'none';
+        }
+        if (themeRedirectNote) themeRedirectNote.hidden = false;
+        if (prevBtn) prevBtn.hidden = true;
+        if (nextBtn) nextBtn.hidden = true;
+        if (submitBtn) submitBtn.hidden = false;
+        if (submitLabel) submitLabel.textContent = 'Guardar cambios';
+        return;
+      }
+
+      if (wizardBar) wizardBar.hidden = false;
+      if (themeRedirectNote) themeRedirectNote.hidden = true;
+      wizardBar?.querySelectorAll<HTMLButtonElement>('.pf-wizard-step').forEach((btn) => {
+        btn.classList.toggle('is-active', Number(btn.dataset.pfStep) === pfStep);
+      });
+
+      const stepLabels: Record<number, { pill: string; title: string; sub: string }> = {
+        1: {
+          pill: 'PASO 1 DE 3 · IDENTIDAD',
+          title: 'Verifica tu perfil UAC',
+          sub: 'Tus nombres y apellidos son sincronizados desde tu cuenta oficial.',
+        },
+        2: {
+          pill: 'PASO 2 DE 3 · VOZ IA',
+          title: 'Elige tu voz asistente',
+          sub: 'Configura lecturas dentro de la app y notificaciones habladas.',
+        },
+        3: {
+          pill: 'PASO 3 DE 3 · ESTILO VISUAL',
+          title: 'Personaliza tu app',
+          sub: 'Selecciona tema, fondo y transparencia antes de entrar al panel.',
+        },
+      };
+      const meta = stepLabels[pfStep] || stepLabels[1];
+      if (headerStep) headerStep.textContent = meta.pill;
+      if (headerTitle) headerTitle.textContent = meta.title;
+      if (headerSub) headerSub.textContent = meta.sub;
+
+      if (avatarCard) avatarCard.hidden = pfStep !== 1;
+      if (identityBox) identityBox.hidden = pfStep !== 1;
+      if (voiceCard) {
+        voiceCard.hidden = pfStep !== 2;
+        voiceCard.style.display = pfStep === 2 ? '' : 'none';
+      }
+      if (previewBox) previewBox.hidden = pfStep !== 2;
+      if (themeCard) {
+        themeCard.hidden = pfStep !== 3;
+        themeCard.style.display = pfStep === 3 ? '' : 'none';
+      }
+
+      if (prevBtn) prevBtn.hidden = pfStep === 1;
+      if (nextBtn) {
+        nextBtn.hidden = pfStep === 3;
+        nextBtn.textContent = pfStep === 1 ? 'Siguiente: Voz IA →' : 'Siguiente: Estilo visual →';
+      }
+      if (submitBtn) submitBtn.hidden = pfStep !== 3;
+      if (submitLabel) submitLabel.textContent = 'Guardar y entrar al Panel';
+    };
+
+    wizardBar?.addEventListener('click', (e) => {
+      if (isEditMode) return;
+      const btn = (e.target as Element | null)?.closest('.pf-wizard-step') as HTMLButtonElement | null;
+      const s = Number(btn?.dataset.pfStep || 0);
+      if (s >= 1 && s <= 3) {
+        pfStep = s;
+        renderProfileStage();
+      }
+    });
+    prevBtn?.addEventListener('click', () => {
+      if (pfStep > 1) {
+        pfStep -= 1;
+        renderProfileStage();
+      }
+    });
+    nextBtn?.addEventListener('click', () => {
+      if (pfStep < 3) {
+        pfStep += 1;
+        renderProfileStage();
+      }
+    });
+
+    renderProfileStage();
 
     const updatePreview = () => {
       if (!previewEl) return;
@@ -231,7 +369,7 @@ import AppearanceAndVoicePicker from '../components/AppearanceAndVoicePicker.ast
       }
 
       window.setTimeout(() => {
-        window.location.href = routePath('/panel');
+        window.location.href = isEditMode ? routePath('/configuracion') : routePath('/panel');
       }, 450);
     });
   }
@@ -494,5 +632,114 @@ import AppearanceAndVoicePicker from '../components/AppearanceAndVoicePicker.ast
     .pf-row {
       grid-template-columns: 1fr;
     }
+  }
+
+  .pf-wizard-bar {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 14px;
+    padding: 4px;
+    border-radius: 14px;
+    background: rgba(18, 26, 48, 0.72);
+    border: 1px solid rgba(114, 134, 255, 0.2);
+  }
+
+  .pf-wizard-bar[hidden],
+  .pf-identity-box[hidden],
+  .profile-avatar-card[hidden],
+  .pf-preview-box[hidden],
+  .pf-theme-note[hidden],
+  .pf-nav-back[hidden],
+  .pf-submit[hidden] {
+    display: none;
+  }
+
+  .pf-wizard-step {
+    padding: 8px 6px;
+    border-radius: 10px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #94a3b8;
+    text-align: center;
+  }
+
+  .pf-wizard-step.is-active {
+    background: linear-gradient(135deg, rgba(44, 106, 246, 0.36), rgba(73, 82, 230, 0.36));
+    color: #ffffff;
+    border: 1px solid rgba(147, 197, 253, 0.35);
+  }
+
+  .pf-identity-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .pf-identity-head {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+  }
+
+  .pf-locked-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(58, 227, 156, 0.12);
+    border: 1px solid rgba(58, 227, 156, 0.28);
+    color: #86efac;
+    font-size: 0.68rem;
+    font-weight: 700;
+  }
+
+  .pf-locked-field,
+  .pf-locked-field:disabled,
+  .pf-locked-field[readonly] {
+    opacity: 0.85;
+    cursor: not-allowed;
+    color: #cbd5e1;
+    border-color: rgba(148, 163, 184, 0.22);
+    background: rgba(15, 23, 42, 0.65);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .pf-theme-note {
+    padding: 11px 14px;
+    border-radius: 14px;
+    background: rgba(74, 128, 255, 0.1);
+    border: 1px dashed rgba(147, 197, 253, 0.28);
+    color: #bfdbfe;
+    font-size: 0.76rem;
+    line-height: 1.4;
+  }
+
+  .pf-nav-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  .pf-nav-row .pf-submit {
+    flex: 1;
+    margin-top: 0;
+  }
+
+  .pf-nav-back {
+    height: 50px;
+    padding: 0 16px;
+    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #e2e8f0;
+    font-size: 0.86rem;
+    font-weight: 700;
+    flex-shrink: 0;
   }
 </style>

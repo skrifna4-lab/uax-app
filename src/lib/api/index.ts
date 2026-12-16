@@ -1783,3 +1783,90 @@ export async function scanPushTasks(options?: { dryRun?: boolean; forceRefresh?:
     body: options ?? {},
   });
 }
+
+// ============================================================
+// Bolsa Laboral UAC (/api/v1/bolsa-laboral)
+// ============================================================
+export interface BolsaLaboralItem {
+  id: number;
+  slug: string;
+  title: string;
+  company: string;
+  summary: string;
+  published_date: string;
+  published_label: string;
+  is_private: boolean;
+  open_to_all: boolean;
+  careers: string[];
+  study_level: 'Pregrado' | 'Posgrado' | 'Pregrado / Posgrado' | 'Todos';
+  cover_image: string | null;
+  cover_query: string;
+  logo_url: string | null;
+  location: string | null;
+  salary: string | null;
+  deadline: string | null;
+  official_url: string;
+}
+
+export interface BolsaLaboralDetail extends BolsaLaboralItem {
+  requirements: string[];
+  functions: string[];
+  benefits: string[];
+  emails: string[];
+  phones: string[];
+  apply_links: string[];
+  plain_body: string;
+}
+
+export interface BolsaLaboralPageResponse {
+  ok: boolean;
+  items: BolsaLaboralItem[];
+  page: number;
+  per_page: number;
+  total: number;
+  last_page: number;
+  has_more: boolean;
+  next_page: number | null;
+  cached_at: string;
+  cooldown_remaining_seconds: number;
+}
+
+export interface BolsaLaboralDetailResponse {
+  ok: boolean;
+  job: BolsaLaboralDetail;
+}
+
+export async function getBolsaLaboralPage(params: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  career?: string;
+  refresh?: boolean;
+}) {
+  const qs = new URLSearchParams();
+  qs.set('page', String(params.page ?? 1));
+  qs.set('limit', String(params.limit ?? 6));
+  if (params.search?.trim()) qs.set('search', params.search.trim());
+  if (params.career?.trim()) qs.set('career', params.career.trim());
+  if (params.refresh) qs.set('refresh', '1');
+
+  const path = `/api/v1/bolsa-laboral?${qs.toString()}`;
+  if (params.refresh) {
+    const data = await uaxRequest<BolsaLaboralPageResponse>(path, { method: 'GET' });
+    return { data, fromCache: false };
+  }
+  return uaxCachedGet<BolsaLaboralPageResponse>(path, {
+    maxAgeMs: 15 * 60 * 1000,
+    preferCacheFirst: false,
+  });
+}
+
+export async function getBolsaLaboralDetail(slug: string) {
+  return uaxCachedGet<BolsaLaboralDetailResponse>(
+    `/api/v1/bolsa-laboral/detalle/${encodeURIComponent(slug)}`,
+    {
+      maxAgeMs: 30 * 60 * 1000,
+      preferCacheFirst: true,
+    }
+  );
+}
